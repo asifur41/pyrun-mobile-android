@@ -25,6 +25,9 @@ class ExecutionService : Service() {
     private val timers = Executors.newScheduledThreadPool(2)
     @Volatile private var client: Messenger? = null
 
+    private class Session(val runId: Int, val input: InputChannel, val clock: RunClock)
+    @Volatile private var session: Session? = null
+
     override fun onBind(intent: Intent?): IBinder = messenger.binder
 
     override fun onDestroy() {
@@ -34,7 +37,15 @@ class ExecutionService : Service() {
     }
 
     private fun onMessage(msg: Message) {
-        if (msg.what != Protocol.MSG_RUN) return
+        when (msg.what) {
+            Protocol.MSG_RUN -> startRun(msg)
+            Protocol.MSG_INPUT -> session?.let {
+                if (it.runId == msg.arg1) it.input.offer(msg.peekData()?.getString(Protocol.KEY_TEXT)) { it.clock.resume() }
+            }
+        }
+    }
+
+    private fun startRun(msg: Message) {
         val data = msg.data
         val runId = msg.arg1
         val code = data.getString(Protocol.KEY_CODE).orEmpty()
@@ -48,7 +59,13 @@ class ExecutionService : Service() {
     private fun runScript(runId: Int, code: String, filename: String, workdir: String) {
         val sink = OutputSink { stream, text -> send(Protocol.MSG_OUT, stream, runId, text) }
         var exitCode = 1
-        val startedAt = SystemClock.elapsedRealtime()
+        val clock = RunClock { SystemClock.elapsedRealtime() }.also { it.start() }
+        val input = InputChannel {
+            sink.flush() // the prompt must be on screen before the input box appears
+            clock.pause()
+            send(Protocol.MSG_INPUT_REQUEST, runId, 0)
+        }
+        session = Session(runId, input, clock)
         try {
             if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
             val baselineKb = Debug.getPss()
@@ -57,21 +74,22 @@ class ExecutionService : Service() {
             )
             val watchdog = timers.scheduleWithFixedDelay({
                 val usedMb = (Debug.getPss() - baselineKb) / 1024
-                val elapsed = SystemClock.elapsedRealtime() - startedAt
                 if (usedMb > Protocol.MAX_MEMORY_MB) {
                     sink.write(Protocol.STREAM_STDERR, "\nMemoryError: exceeded ${Protocol.MAX_MEMORY_MB} MB limit\n")
                     sink.flush()
                     send(Protocol.MSG_DONE, runId, Protocol.RC_MEMORY)
                     Thread.sleep(100) // let the one-way Binder messages leave
                     Process.killProcess(Process.myPid())
-                } else if (elapsed > Protocol.SERVICE_BACKSTOP_MS) {
+                } else if (clock.activeMs() > Protocol.SERVICE_BACKSTOP_MS ||
+                    clock.currentPauseMs() > Protocol.INPUT_IDLE_MS + Protocol.SERVICE_BACKSTOP_MS - Protocol.TIMEOUT_MS
+                ) {
                     Process.killProcess(Process.myPid()) // client already gave up
                 }
             }, Protocol.WATCHDOG_INTERVAL_MS, Protocol.WATCHDOG_INTERVAL_MS, TimeUnit.MILLISECONDS)
             try {
                 exitCode = Python.getInstance()
                     .getModule("runner")
-                    .callAttr("run", code, filename, workdir, sink)
+                    .callAttr("run", code, filename, workdir, sink, input)
                     .toInt()
             } finally {
                 flusher.cancel(false)
@@ -80,6 +98,7 @@ class ExecutionService : Service() {
         } catch (t: Throwable) {
             sink.write(Protocol.STREAM_STDERR, "Internal error: ${t.message}\n")
         } finally {
+            input.close()
             sink.flush()
         }
         send(Protocol.MSG_DONE, runId, exitCode)

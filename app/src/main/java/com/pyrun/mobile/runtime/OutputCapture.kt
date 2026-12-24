@@ -18,6 +18,9 @@ class OutputCapture(
 
     fun appendSystem(target: Editable, text: String) = append(target, text, systemColor)
 
+    /** Echo of a line the user typed into input(). */
+    fun appendInput(target: Editable, text: String, color: Int) = append(target, text, color)
+
     private fun append(target: Editable, text: String, color: Int) {
         val s = SpannableString(text)
         s.setSpan(ForegroundColorSpan(color), 0, s.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)

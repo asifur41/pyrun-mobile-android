@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="pyEditorBg" format="color" />
+    <attr name="pyEditorFg" format="color" />
+    <attr name="pyGutterBg" format="color" />
+    <attr name="pyGutterFg" format="color" />
+    <attr name="pyDivider" format="color" />
+    <attr name="pyConsoleBg" format="color" />
+    <attr name="pyError" format="color" />
+    <attr name="pySystem" format="color" />
+    <attr name="pyAccent" format="color" />
+    <attr name="pyMatchMark" format="color" />
+    <attr name="pyErrorMark" format="color" />
+    <attr name="pyTokKeyword" format="color" />
+    <attr name="pyTokBuiltin" format="color" />
+    <attr name="pyTokString" format="color" />
+    <attr name="pyTokNumber" format="color" />
+    <attr name="pyTokComment" format="color" />
+    <attr name="pyTokDecorator" format="color" />
+    <attr name="pyTokSelf" format="color" />
+</resources>

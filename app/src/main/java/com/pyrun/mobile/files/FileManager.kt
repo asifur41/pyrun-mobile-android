@@ -111,6 +111,46 @@ class FileManager(private val root: File) {
     fun firstFile(project: String): String =
         listFiles(project).firstOrNull() ?: createFile(project, "main")
 
+    fun renameProject(old: String, new: String): String {
+        val src = inside(File(root, validate(old)))
+        val dst = inside(File(root, validate(new)))
+        if (!src.isDirectory) throw IOException("Project not found")
+        if (dst.exists()) throw IOException("A project named $new already exists")
+        if (!src.renameTo(dst)) throw IOException("Rename failed")
+        return new
+    }
+
+    /** Deletes a project and everything in it. Symbolic links are removed, never followed. */
+    fun deleteProject(project: String) {
+        val dir = inside(File(root, validate(project)))
+        if (!deleteTree(dir)) throw IOException("Could not delete $project")
+    }
+
+    private fun deleteTree(f: File): Boolean {
+        if (f.isDirectory && !isLink(f)) f.listFiles()?.forEach { deleteTree(it) }
+        return f.delete()
+    }
+
+    private fun isLink(f: File) = java.nio.file.Files.isSymbolicLink(f.toPath())
+
+    /**
+     * Cleans up after a save that was interrupted (app killed or phone turned off). A leftover "x.py.tmp"
+     * becomes x.py only if x.py is gone; otherwise the saved file wins and the temporary copy is removed.
+     * @return the names of the recovered files as "project/file".
+     */
+    fun recoverInterrupted(): List<String> {
+        val recovered = ArrayList<String>()
+        for (project in listProjects()) {
+            val temps = File(root, project).listFiles { f -> f.isFile && f.name.endsWith("$EXT.tmp") } ?: continue
+            for (tmp in temps) {
+                val target = File(tmp.parentFile, tmp.name.removeSuffix(".tmp"))
+                if (!target.exists() && tmp.length() > 0 && tmp.renameTo(target)) recovered += "$project/${target.name}"
+                else tmp.delete()
+            }
+        }
+        return recovered
+    }
+
     /** First launch: make default/main.py. */
     fun ensureStarter() {
         if (listProjects().isEmpty()) createProject(DEFAULT_PROJECT)

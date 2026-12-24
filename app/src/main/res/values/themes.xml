@@ -1,7 +1,76 @@
 <resources>
-    <style name="Theme.PyRun" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.PyRun" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">@color/accent</item>
         <item name="android:statusBarColor">@color/gutter_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowBackground">@color/editor_bg</item>
+        <item name="pyEditorBg">@color/editor_bg</item>
+        <item name="pyEditorFg">@color/editor_fg</item>
+        <item name="pyGutterBg">@color/gutter_bg</item>
+        <item name="pyGutterFg">@color/gutter_fg</item>
+        <item name="pyDivider">@color/divider</item>
+        <item name="pyConsoleBg">@color/console_bg</item>
+        <item name="pyError">@color/console_error</item>
+        <item name="pySystem">@color/console_system</item>
+        <item name="pyAccent">@color/accent</item>
+        <item name="pyMatchMark">@color/match_mark</item>
+        <item name="pyErrorMark">@color/error_mark</item>
+        <item name="pyTokKeyword">@color/tok_keyword</item>
+        <item name="pyTokBuiltin">@color/tok_builtin</item>
+        <item name="pyTokString">@color/tok_string</item>
+        <item name="pyTokNumber">@color/tok_number</item>
+        <item name="pyTokComment">@color/tok_comment</item>
+        <item name="pyTokDecorator">@color/tok_decorator</item>
+        <item name="pyTokSelf">@color/tok_self</item>
+    </style>
+
+    <style name="Theme.PyRun.Light" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/light_accent</item>
+        <item name="android:statusBarColor">@color/light_gutter_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@color/light_editor_bg</item>
+        <item name="pyEditorBg">@color/light_editor_bg</item>
+        <item name="pyEditorFg">@color/light_editor_fg</item>
+        <item name="pyGutterBg">@color/light_gutter_bg</item>
+        <item name="pyGutterFg">@color/light_gutter_fg</item>
+        <item name="pyDivider">@color/light_divider</item>
+        <item name="pyConsoleBg">@color/light_console_bg</item>
+        <item name="pyError">@color/light_console_error</item>
+        <item name="pySystem">@color/light_console_system</item>
+        <item name="pyAccent">@color/light_accent</item>
+        <item name="pyMatchMark">@color/light_match_mark</item>
+        <item name="pyErrorMark">@color/light_error_mark</item>
+        <item name="pyTokKeyword">@color/light_tok_keyword</item>
+        <item name="pyTokBuiltin">@color/light_tok_builtin</item>
+        <item name="pyTokString">@color/light_tok_string</item>
+        <item name="pyTokNumber">@color/light_tok_number</item>
+        <item name="pyTokComment">@color/light_tok_comment</item>
+        <item name="pyTokDecorator">@color/light_tok_decorator</item>
+        <item name="pyTokSelf">@color/light_tok_self</item>
+    </style>
+
+    <style name="Theme.PyRun.Monokai" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/mono_accent</item>
+        <item name="android:statusBarColor">@color/mono_gutter_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/mono_editor_bg</item>
+        <item name="pyEditorBg">@color/mono_editor_bg</item>
+        <item name="pyEditorFg">@color/mono_editor_fg</item>
+        <item name="pyGutterBg">@color/mono_gutter_bg</item>
+        <item name="pyGutterFg">@color/mono_gutter_fg</item>
+        <item name="pyDivider">@color/mono_divider</item>
+        <item name="pyConsoleBg">@color/mono_console_bg</item>
+        <item name="pyError">@color/mono_console_error</item>
+        <item name="pySystem">@color/mono_console_system</item>
+        <item name="pyAccent">@color/mono_accent</item>
+        <item name="pyMatchMark">@color/mono_match_mark</item>
+        <item name="pyErrorMark">@color/mono_error_mark</item>
+        <item name="pyTokKeyword">@color/mono_tok_keyword</item>
+        <item name="pyTokBuiltin">@color/mono_tok_builtin</item>
+        <item name="pyTokString">@color/mono_tok_string</item>
+        <item name="pyTokNumber">@color/mono_tok_number</item>
+        <item name="pyTokComment">@color/mono_tok_comment</item>
+        <item name="pyTokDecorator">@color/mono_tok_decorator</item>
+        <item name="pyTokSelf">@color/mono_tok_self</item>
     </style>
 </resources>

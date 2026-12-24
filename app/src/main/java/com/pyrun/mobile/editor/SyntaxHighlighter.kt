@@ -8,20 +8,17 @@ enum class TokenType { KEYWORD, BUILTIN, STRING, NUMBER, COMMENT, DECORATOR, SEL
 
 data class Token(val start: Int, val end: Int, val type: TokenType)
 
-/** Pure tokenizer (JVM-testable). Alternation order matters: comment, triple string, string, decorator, number, word. */
+/** Pure tokenizer (JVM-testable). Strings and comments come from [PythonLexer]; the rest is matched between them. */
 class SyntaxHighlighter {
 
     companion object {
         const val MAX_CHARS = 200_000
 
-        private val PATTERN = Regex(
+        private val CODE = Regex(
             listOf(
-                """(#[^\n]*)""",                                                                             // 1 comment
-                """((?:[rRbBfFuU]{1,2})?(?:\"\"\"[\s\S]*?(?:\"\"\"|\z)|'''[\s\S]*?(?:'''|\z)))""",           // 2 triple-quoted
-                """((?:[rRbBfFuU]{1,2})?(?:"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?))""",                  // 3 single-line string
-                """(@[A-Za-z_][\w.]*)""",                                                                    // 4 decorator
-                """(\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\d[\d_]*(?:\.[\d_]*)?(?:[eE][+-]?\d+)?[jJ]?))""", // 5 number
-                """([A-Za-z_]\w*)"""                                                                         // 6 identifier
+                """(?<![\w)\]}])(@[A-Za-z_][\w.]*)""",                                                                  // 1 decorator
+                """(\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\d[\d_]*(?:\.[\d_]*)?(?:[eE][+-]?\d+)?[jJ]?))""", // 2 number
+                """([A-Za-z_]\w*)"""                                                                                     // 3 identifier
             ).joinToString("|")
         )
     }
@@ -29,13 +26,23 @@ class SyntaxHighlighter {
     fun tokenize(text: CharSequence): List<Token> {
         if (text.length > MAX_CHARS) return emptyList()
         val out = ArrayList<Token>()
-        for (m in PATTERN.findAll(text)) {
+        var from = 0
+        for (span in PythonLexer.scan(text)) {
+            code(text, from, span.start, out)
+            out += Token(span.start, span.end, if (span.kind == SpanKind.COMMENT) TokenType.COMMENT else TokenType.STRING)
+            from = span.end
+        }
+        code(text, from, text.length, out)
+        return out
+    }
+
+    private fun code(text: CharSequence, from: Int, to: Int, out: MutableList<Token>) {
+        if (from >= to) return
+        for (m in CODE.findAll(text.substring(from, to))) {
             val g = m.groups
             val type: TokenType = when {
-                g[1] != null -> TokenType.COMMENT
-                g[2] != null || g[3] != null -> TokenType.STRING
-                g[4] != null -> TokenType.DECORATOR
-                g[5] != null -> TokenType.NUMBER
+                g[1] != null -> TokenType.DECORATOR
+                g[2] != null -> TokenType.NUMBER
                 else -> when {
                     m.value in PythonVocabulary.KEYWORDS -> TokenType.KEYWORD
                     m.value in PythonVocabulary.BUILTINS -> TokenType.BUILTIN
@@ -43,9 +50,8 @@ class SyntaxHighlighter {
                     else -> continue
                 }
             }
-            out += Token(m.range.first, m.range.last + 1, type)
+            out += Token(from + m.range.first, from + m.range.last + 1, type)
         }
-        return out
     }
 }
 

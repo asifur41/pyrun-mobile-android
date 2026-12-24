@@ -1,16 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
-    <item android:id="@+id/action_run" android:title="Run" android:icon="@drawable/ic_play"
-        android:iconTint="@color/accent" app:showAsAction="always" />
-    <item android:id="@+id/action_new" android:title="New file" android:icon="@drawable/ic_add"
-        android:iconTint="@color/editor_fg" app:showAsAction="always" />
-    <item android:id="@+id/action_save" android:title="Save" android:icon="@drawable/ic_save"
-        android:iconTint="@color/editor_fg" app:showAsAction="always" />
-    <item android:id="@+id/action_open" android:title="Open file…" app:showAsAction="never" />
-    <item android:id="@+id/action_projects" android:title="Projects…" app:showAsAction="never" />
-    <item android:id="@+id/action_import" android:title="Import .py…" app:showAsAction="never" />
-    <item android:id="@+id/action_export" android:title="Export .py…" app:showAsAction="never" />
-    <item android:id="@+id/action_console" android:title="Toggle console" app:showAsAction="never" />
-    <item android:id="@+id/action_delete" android:title="Delete file" app:showAsAction="never" />
+    <item android:id="@+id/action_run" android:title="@string/run" android:icon="@drawable/ic_play"
+        app:iconTint="?attr/pyAccent" app:showAsAction="always" />
+    <item android:id="@+id/action_undo" android:title="@string/undo" android:icon="@drawable/ic_undo"
+        app:iconTint="?attr/pyEditorFg" app:showAsAction="always" />
+    <item android:id="@+id/action_redo" android:title="@string/redo" android:icon="@drawable/ic_redo"
+        app:iconTint="?attr/pyEditorFg" app:showAsAction="ifRoom" />
+    <item android:id="@+id/action_find" android:title="@string/find_replace" android:icon="@drawable/ic_search"
+        app:iconTint="?attr/pyEditorFg" app:showAsAction="ifRoom" />
+    <item android:id="@+id/action_save" android:title="@string/save" android:icon="@drawable/ic_save"
+        app:iconTint="?attr/pyEditorFg" app:showAsAction="ifRoom" />
+
+    <item android:title="@string/menu_edit" app:showAsAction="never">
+        <menu>
+            <item android:id="@+id/action_goto" android:title="@string/go_to_line" />
+            <item android:id="@+id/action_snippet" android:title="@string/insert_snippet" />
+            <item android:id="@+id/action_comment" android:title="@string/toggle_comment" />
+            <item android:id="@+id/action_indent" android:title="@string/indent" />
+            <item android:id="@+id/action_dedent" android:title="@string/dedent" />
+            <item android:id="@+id/action_format" android:title="@string/format_code" />
+            <item android:id="@+id/action_select_all" android:title="@string/select_all" />
+        </menu>
+    </item>
+    <item android:title="@string/menu_file" app:showAsAction="never">
+        <menu>
+            <item android:id="@+id/action_new" android:title="@string/new_file" />
+            <item android:id="@+id/action_open" android:title="@string/open_file" />
+            <item android:id="@+id/action_rename" android:title="@string/rename_file" />
+            <item android:id="@+id/action_delete" android:title="@string/delete_file" />
+            <item android:id="@+id/action_import" android:title="@string/import_py" />
+            <item android:id="@+id/action_export" android:title="@string/export_py" />
+        </menu>
+    </item>
+    <item android:title="@string/menu_project" app:showAsAction="never">
+        <menu>
+            <item android:id="@+id/action_projects" android:title="@string/switch_project" />
+            <item android:id="@+id/action_samples" android:title="@string/samples" />
+            <item android:id="@+id/action_rename_project" android:title="@string/rename_project" />
+            <item android:id="@+id/action_delete_project" android:title="@string/delete_project" />
+            <item android:id="@+id/action_export_project" android:title="@string/export_project" />
+            <item android:id="@+id/action_backup" android:title="@string/backup_all" />
+            <item android:id="@+id/action_restore" android:title="@string/import_zip" />
+        </menu>
+    </item>
+    <item android:id="@+id/action_console" android:title="@string/toggle_console" app:showAsAction="never" />
+    <item android:id="@+id/action_settings" android:title="@string/settings" app:showAsAction="never" />
+    <item android:id="@+id/action_help" android:title="@string/help" app:showAsAction="never" />
 </menu>

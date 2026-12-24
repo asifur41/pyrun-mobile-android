@@ -10,6 +10,10 @@ object Protocol {
     const val MSG_OUT = 3
     // service -> client. arg1 = runId, arg2 = exit code (0 ok, RC_MEMORY, or Python exit code).
     const val MSG_DONE = 4
+    // service -> client. arg1 = runId. The script is blocked in input().
+    const val MSG_INPUT_REQUEST = 5
+    // client -> service. arg1 = runId. data = {KEY_TEXT}; a missing KEY_TEXT means end of input.
+    const val MSG_INPUT = 6
 
     const val KEY_CODE = "code"
     const val KEY_FILENAME = "filename"
@@ -21,7 +25,9 @@ object Protocol {
 
     const val RC_MEMORY = -2
 
-    const val TIMEOUT_MS = 30_000L          // hard wall-clock limit per run
+    const val TIMEOUT_MS = 30_000L          // hard limit on running time per run; waiting in input() is not counted
+    const val INPUT_IDLE_MS = 300_000L      // a run waiting this long for one answer is stopped
+    const val MAX_INPUT_CHARS = 10_000      // one typed line; keeps the Binder message small
     const val SERVICE_BACKSTOP_MS = 35_000L // service kills itself if the client never did
     const val MAX_MEMORY_MB = 150           // PSS growth above post-init baseline
     const val MAX_OUTPUT_CHARS = 1_000_000  // output beyond this is dropped

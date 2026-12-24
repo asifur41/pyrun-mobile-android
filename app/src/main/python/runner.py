@@ -1,7 +1,8 @@
 """Executes user code inside the :python worker process.
 
-Called from Kotlin: Python.getInstance().getModule("runner").callAttr("run", code, filename, workdir, sink)
+Called from Kotlin: Python.getInstance().getModule("runner").callAttr("run", code, filename, workdir, sink, source)
 `sink` is a com.pyrun.mobile.runtime.OutputSink Java object (sink.write(stream, text)).
+`source` is a com.pyrun.mobile.runtime.InputChannel (source.readLine() -> str, or None at end of input).
 Returns an int exit code (0 = success).
 """
 import builtins
@@ -36,21 +37,39 @@ class _Stream:
         return True
 
 
-class _EmptyStdin:
-    """input() in v1 raises EOFError."""
+class _InputStdin:
+    """sys.stdin backed by the app's input box. Without a source, input() raises EOFError."""
     encoding = "utf-8"
 
-    def readline(self, *args):
-        return ""
+    def __init__(self, source):
+        self._source = source
+        self._pending = ""
 
-    def read(self, *args):
-        return ""
+    def readline(self, size=-1):
+        if not self._pending and self._source is not None:
+            line = self._source.readLine()
+            self._pending = "" if line is None else str(line) + "\n"
+        if size is None or size < 0:
+            size = len(self._pending)
+        result, self._pending = self._pending[:size], self._pending[size:]
+        return result
+
+    def read(self, size=-1):
+        if size is not None and size >= 0:
+            return self.readline(size)
+        return "".join(self)
+
+    def readlines(self, hint=-1):
+        return list(self)
 
     def isatty(self):
         return False
 
+    def readable(self):
+        return True
+
     def __iter__(self):
-        return iter(())
+        return iter(self.readline, "")
 
 
 def _block_network():
@@ -75,7 +94,7 @@ def _purge_user_modules(workdir):
             sys.modules.pop(name, None)
 
 
-def run(code, filename, workdir, sink):
+def run(code, filename, workdir, sink, source=None):
     old = (sys.stdout, sys.stderr, sys.stdin, sys.argv, list(sys.path), os.getcwd())
     old_dont_write = sys.dont_write_bytecode
     # The .pyc cache trusts mtime+size at 1 s granularity, so editing "1" -> "2" and re-running within a second
@@ -83,7 +102,7 @@ def run(code, filename, workdir, sink):
     sys.dont_write_bytecode = True
     sys.stdout = _Stream(sink, STDOUT)
     sys.stderr = _Stream(sink, STDERR)
-    sys.stdin = _EmptyStdin()
+    sys.stdin = _InputStdin(source)
     sys.argv = [filename]
     try:
         os.chdir(workdir)

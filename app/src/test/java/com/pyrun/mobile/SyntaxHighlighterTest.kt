@@ -31,3 +31,21 @@ class SyntaxHighlighterTest {
         assertEquals(listOf(TokenType.DECORATOR, TokenType.SELF), types("@property self"))
     }
 }
+
+class SyntaxHighlighterRobustnessTest {
+    private val h = SyntaxHighlighter()
+
+    @Test fun `very long string literals do not overflow the stack`() {
+        val source = "x = \"" + "a\\n".repeat(50_000) + "\"\ny = 1"
+        assertEquals(listOf(TokenType.STRING, TokenType.NUMBER), h.tokenize(source).map { it.type })
+    }
+
+    @Test fun `matrix multiply is not a decorator`() {
+        assertTrue(h.tokenize("a@b").none { it.type == TokenType.DECORATOR })
+    }
+
+    @Test fun `string prefix is part of the string but a name is not`() {
+        assertEquals(0, h.tokenize("rb'x'").single().start)
+        assertEquals(3, h.tokenize("abr'x'").single { it.type == TokenType.STRING }.start)
+    }
+}

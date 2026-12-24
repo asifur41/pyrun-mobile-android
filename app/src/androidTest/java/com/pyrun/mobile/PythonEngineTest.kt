@@ -27,7 +27,9 @@ class PythonEngineTest {
     }
     @After fun tearDown() { inst.runOnMainSync { engine.cleanup() } }
 
-    private fun run(code: String, waitSec: Long = 20): Triple<String, String, ExecutionResult?> {
+    /** [answers] are sent to input() calls in order; after they run out, end of input is sent. */
+    private fun run(code: String, waitSec: Long = 20, answers: List<String> = emptyList()): Triple<String, String, ExecutionResult?> {
+        val pending = ArrayDeque(answers)
         val out = StringBuffer(); val err = StringBuffer()
         var result: ExecutionResult? = null
         val latch = CountDownLatch(1)
@@ -36,6 +38,7 @@ class PythonEngineTest {
                 override fun onOutput(stream: PythonEngine.Stream, text: String) {
                     (if (stream == PythonEngine.Stream.STDERR) err else out).append(text)
                 }
+                override fun onInputRequested() { engine.sendInput(pending.removeFirstOrNull()) }
                 override fun onFinished(r: ExecutionResult) { result = r; latch.countDown() }
             })
         }
@@ -64,7 +67,12 @@ class PythonEngineTest {
         assertEquals(ExecutionStatus.ERROR, r?.status); assertTrue(err.contains("offline"))
     }
 
-    @Test fun inputRaisesEOF() {
+    @Test fun inputReceivesTypedLines() {
+        val (out, _, r) = run("a = input('A? ')\nb = input('B? ')\nprint(a + b)", answers = listOf("py", "run"))
+        assertEquals("A? B? pyrun\n", out); assertEquals(ExecutionStatus.SUCCESS, r?.status)
+    }
+
+    @Test fun endOfInputRaisesEOF() {
         val (_, err, _) = run("input()")
         assertTrue(err.contains("EOFError"))
     }

@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/pyGutterBg"
+    android:orientation="vertical"
+    android:paddingStart="8dp"
+    android:paddingEnd="4dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <EditText
+            android:id="@+id/findText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:hint="@string/find"
+            android:imeOptions="actionSearch|flagNoExtractUi"
+            android:importantForAutofill="no"
+            android:inputType="text|textNoSuggestions"
+            android:textColor="?attr/pyEditorFg"
+            android:textColorHint="?attr/pyGutterFg"
+            android:textSize="14sp" />
+        <TextView android:id="@+id/findPrevious" style="@style/ConsoleAction" android:text="↑"
+            android:contentDescription="@string/previous" />
+        <TextView android:id="@+id/findNext" style="@style/ConsoleAction" android:text="↓"
+            android:contentDescription="@string/next" />
+        <TextView android:id="@+id/findClose" style="@style/ConsoleAction" android:text="✕"
+            android:contentDescription="@string/close" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <EditText
+            android:id="@+id/replaceText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:hint="@string/replace_with"
+            android:imeOptions="flagNoExtractUi"
+            android:importantForAutofill="no"
+            android:inputType="text|textNoSuggestions"
+            android:textColor="?attr/pyEditorFg"
+            android:textColorHint="?attr/pyGutterFg"
+            android:textSize="14sp" />
+        <TextView android:id="@+id/replaceOne" style="@style/ConsoleAction" android:text="@string/replace" />
+        <TextView android:id="@+id/replaceAll" style="@style/ConsoleAction" android:text="@string/replace_all" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <CheckBox
+            android:id="@+id/findCase"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/match_case"
+            android:textColor="?attr/pyEditorFg" />
+        <CheckBox
+            android:id="@+id/findRegex"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/regex"
+            android:textColor="?attr/pyEditorFg" />
+        <TextView
+            android:id="@+id/findStatus"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="end"
+            android:maxLines="2"
+            android:paddingEnd="8dp"
+            android:textColor="?attr/pyGutterFg"
+            android:textSize="12sp" />
+    </LinearLayout>
+</LinearLayout>

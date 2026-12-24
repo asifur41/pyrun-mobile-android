@@ -12,11 +12,10 @@ import android.os.Message
 import android.os.Messenger
 import android.os.Process
 import android.os.RemoteException
-import android.os.SystemClock
 
 /**
  * All methods must be called on the main thread. Listener callbacks arrive on the main thread.
- * Public API: warmUp(), execute(), stop(), isRunning, cleanup().
+ * Public API: warmUp(), execute(), sendInput(), stop(), isRunning, cleanup().
  */
 class PythonEngine(private val context: Context) {
 
@@ -25,12 +24,14 @@ class PythonEngine(private val context: Context) {
     interface Listener {
         fun onOutput(stream: Stream, text: String)
         fun onFinished(result: ExecutionResult)
+        /** The script is waiting in input(); answer with [sendInput]. */
+        fun onInputRequested() {}
     }
 
     private class Run(val id: Int, val request: Bundle, val listener: Listener) {
         var sent = false
         var pid = 0
-        var startedAtMs = 0L
+        var waitingForInput = false
     }
 
     private val ui = Handler(Looper.getMainLooper())
@@ -71,6 +72,27 @@ class PythonEngine(private val context: Context) {
         return true
     }
 
+    /**
+     * Answers a pending input() call. [line] is null to signal end of input.
+     * @return false if no script is waiting or the line could not be delivered.
+     */
+    fun sendInput(line: String?): Boolean {
+        val run = active ?: return false
+        val svc = service ?: return false
+        if (!run.waitingForInput) return false
+        val msg = Message.obtain(null, Protocol.MSG_INPUT, run.id, 0)
+        if (line != null) msg.data = Bundle().apply { putString(Protocol.KEY_TEXT, line.take(Protocol.MAX_INPUT_CHARS)) }
+        try {
+            svc.send(msg)
+        } catch (e: RemoteException) {
+            finish(ExecutionStatus.CRASHED, -1)
+            return false
+        }
+        run.waitingForInput = false
+        guard?.resume()
+        return true
+    }
+
     fun stop() = terminate(ExecutionStatus.CANCELLED)
 
     fun cleanup() {
@@ -90,7 +112,6 @@ class PythonEngine(private val context: Context) {
         val svc = service ?: return
         if (run.sent) return
         run.sent = true
-        run.startedAtMs = SystemClock.elapsedRealtime()
         val msg = Message.obtain(null, Protocol.MSG_RUN, run.id, 0).apply {
             data = run.request
             replyTo = reply
@@ -101,7 +122,11 @@ class PythonEngine(private val context: Context) {
             finish(ExecutionStatus.CRASHED, -1)
             return
         }
-        guard = TimeoutGuard(ui, Protocol.TIMEOUT_MS) { terminate(ExecutionStatus.TIMEOUT) }.also { it.start() }
+        guard = TimeoutGuard(
+            ui, Protocol.TIMEOUT_MS, Protocol.INPUT_IDLE_MS,
+            onTimeout = { terminate(ExecutionStatus.TIMEOUT) },
+            onIdle = { terminate(ExecutionStatus.INPUT_TIMEOUT) }
+        ).also { it.start() }
     }
 
     private fun onReply(msg: Message) {
@@ -111,6 +136,11 @@ class PythonEngine(private val context: Context) {
             Protocol.MSG_OUT -> if (msg.arg2 == run.id) {
                 val stream = if (msg.arg1 == Protocol.STREAM_STDERR) Stream.STDERR else Stream.STDOUT
                 run.listener.onOutput(stream, msg.data.getString(Protocol.KEY_TEXT).orEmpty())
+            }
+            Protocol.MSG_INPUT_REQUEST -> if (msg.arg1 == run.id) {
+                run.waitingForInput = true
+                guard?.pause()
+                run.listener.onInputRequested()
             }
             Protocol.MSG_DONE -> if (msg.arg1 == run.id) {
                 val rc = msg.arg2
@@ -150,9 +180,9 @@ class PythonEngine(private val context: Context) {
     private fun finish(status: ExecutionStatus, rc: Int) {
         val run = active ?: return
         active = null
+        val duration = guard?.activeMs() ?: 0L
         guard?.cancel()
         guard = null
-        val duration = if (run.startedAtMs > 0) SystemClock.elapsedRealtime() - run.startedAtMs else 0L
         run.listener.onFinished(ExecutionResult(status, rc, duration))
     }
 }

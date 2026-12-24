@@ -3,8 +3,13 @@ name: Build Android APK
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -14,6 +19,21 @@ jobs:
       HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Check the tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version="$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match versionName $version in app/build.gradle.kts"
+            exit 1
+          fi
+
+      - name: Require the signing key for a release
+        if: startsWith(github.ref, 'refs/tags/v') && env.HAS_KEYSTORE != 'true'
+        run: |
+          echo "::error::Add the KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD secrets before releasing."
+          exit 1
 
       - uses: actions/setup-java@v5
         with:
@@ -29,6 +49,11 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
+      - name: Python runner tests
+        env:
+          PYTHONDONTWRITEBYTECODE: 1
+        run: python -m unittest discover -s app/src/test/python
+
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
 
@@ -41,20 +66,55 @@ jobs:
           name: pyrun-mobile-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
-      # Optional signed release: add repo secrets KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
+      # Signed release: needs repo secrets KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
       - name: Build release APK
-        if: github.ref == 'refs/heads/main' && env.HAS_KEYSTORE == 'true'
+        if: (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && env.HAS_KEYSTORE == 'true'
         env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           KEYSTORE_PATH="$RUNNER_TEMP/release.jks" ./gradlew assembleRelease
 
-      - name: Upload release APK
+      - name: Check the release APK and name it
         if: hashFiles('app/build/outputs/apk/release/*.apk') != ''
+        run: |
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          apk=app/build/outputs/apk/release/app-release.apk
+          if "${tools}aapt2" dump permissions "$apk" | grep "uses-permission.*'android\.permission\."; then
+            echo "::error::The APK requests an Android permission; PyRun must stay permission-free."
+            exit 1
+          fi
+          version="$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)"
+          mkdir dist
+          cp "$apk" "dist/PyRun-$version.apk"
+          (cd dist && sha256sum "PyRun-$version.apk" > "PyRun-$version.apk.sha256")
+          "${tools}apksigner" verify --print-certs "$apk"
+
+      - name: Upload release APK
+        if: hashFiles('dist/*.apk') != ''
         uses: actions/upload-artifact@v4
         with:
           name: pyrun-mobile-release-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: dist/
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pyrun-mobile-release-apk
+          path: dist
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "PyRun ${GITHUB_REF_NAME#v}" --generate-notes
