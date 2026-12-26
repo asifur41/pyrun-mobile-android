@@ -1,0 +1,10 @@
+PyRun works on your phone only.
+
+• It asks for no Android permissions, including no internet permission.
+• No accounts, no analytics, no ads, no tracking.
+• Your files and settings stay in the app's private storage. Uninstalling the app deletes them.
+• Scripts you run cannot use the network.
+
+Data leaves PyRun only when you choose to send it: exporting a file or ZIP, sharing code or output, copying output, or sending a bug report from your own email app. A bug report contains only what you see in the draft, and you can edit or delete any of it before sending.
+
+Links in Settings open in your web browser, which has its own privacy rules.

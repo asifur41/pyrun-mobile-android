@@ -19,5 +19,7 @@ class PyRunApp : Application() {
     val engine by lazy { PythonEngine(this) }
     /** In memory only: lives as long as the UI process, so it survives a theme change. */
     val documentStates by lazy { HashMap<DocRef, DocState>() }
+    /** Set while the screen is rebuilt for a new look, so that Settings reopens where it was. */
+    var reopenSettingsAt: Int? = null
     val settings by lazy { EditorSettings(getSharedPreferences("pyrun", MODE_PRIVATE)) }
 }

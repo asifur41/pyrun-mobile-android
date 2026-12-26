@@ -60,8 +60,12 @@ class SyntaxPalette(val colors: Map<TokenType, Int>)
 private class SyntaxSpan(color: Int) : ForegroundColorSpan(color)
 
 object SyntaxSpans {
-    fun apply(text: Editable, highlighter: SyntaxHighlighter, palette: SyntaxPalette) {
+    fun clear(text: Editable) {
         for (s in text.getSpans(0, text.length, SyntaxSpan::class.java)) text.removeSpan(s)
+    }
+
+    fun apply(text: Editable, highlighter: SyntaxHighlighter, palette: SyntaxPalette) {
+        clear(text)
         for (t in highlighter.tokenize(text)) {
             val color = palette.colors[t.type] ?: continue
             text.setSpan(SyntaxSpan(color), t.start, t.end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)

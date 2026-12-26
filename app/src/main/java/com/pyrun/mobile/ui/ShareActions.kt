@@ -13,9 +13,11 @@ import android.widget.RadioGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.pyrun.mobile.PyRunApp
 import com.pyrun.mobile.R
 import com.pyrun.mobile.editor.TokenType
 import com.pyrun.mobile.files.ShareText
+import com.pyrun.mobile.utils.Fonts
 import com.pyrun.mobile.utils.themeColor
 import java.io.File
 import java.io.IOException
@@ -85,9 +87,10 @@ class ShareActions(private val activity: AppCompatActivity) {
                 TokenType.SELF to activity.themeColor(R.attr.pyTokSelf)
             )
         )
+        val face = Fonts.typeface(activity, (activity.application as PyRunApp).settings.font)
         background(
             work = {
-                val image = ShareImage.render(fileName, source, output, colors)
+                val image = ShareImage.render(fileName, source, output, colors, face)
                 try {
                     val file = newShareFile("${fileName.substringBeforeLast('.')}.png")
                     file.outputStream().use {

@@ -21,17 +21,19 @@ An offline Python editor and runner for Android 8.0+. Write Python, tap ▶, see
 - *⋮ → Share…*: the current file as text or a PNG picture, with or without the latest output
 
 **Edit**
-- Syntax highlighting, line numbers, word wrap, pinch zoom, text-size setting
-- Python-aware auto-indent, bracket and quote pairing, snippets, autocomplete, symbol bar
+- Syntax highlighting, current-line highlight, line numbers, word wrap, pinch zoom, four code fonts
+- Python-aware auto-indent, bracket and quote pairing, snippets, autocomplete, two rows of symbol buttons (most used first)
 - Undo/redo, find and replace (plain or regex), go to line, comment/indent selected lines
 - A safe formatter: tabs to spaces, trailing and extra blank lines. It never changes string contents or block structure
 - Hardware keyboard: Ctrl+Enter run, Ctrl+S save, Ctrl+F find, Ctrl+/ comment, Ctrl+Z / Ctrl+Y undo/redo
 
 **Projects**
-- Several `.py` files per project (`import helper` works), tabs for open files
+- Several `.py` files per project (`import helper` works), optional browser-like tabs with a **+** button
 - Auto-save, plus recovery of a save that was interrupted
 - Import/export `.py` files; export a project or back up everything as a ZIP, and import it again
-- Built-in sample programs with short descriptions, Dark / Light / Monokai themes
+- Built-in sample programs with short descriptions
+- Day, Night, Bluish, Greenish and Reddish themes, or Monokai with four colour sets
+- A tutorial on first start, replayable from *Settings → Support*
 - Settings in folding sections, including *Clear temporary files* and *Delete all data*
 
 No storage permission is needed (files move through the system file picker) and there is no `INTERNET` permission;
@@ -105,7 +107,7 @@ For each release:
 1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`, and give the changelog section the heading
    `## <versionName>`.
 2. Merge to `main` and wait for the build to pass.
-3. `git tag v1.2.0 && git push origin v1.2.0` (the tag must match `versionName`).
+3. `git tag v1.3.0 && git push origin v1.3.0` (the tag must match `versionName`).
 
 `.github/workflows/release.yaml` then runs the same build and tests, signs the APK, checks that no Android permission
 slipped in and that it is not signed with the debug key, and publishes a GitHub release with the APK and its SHA-256
@@ -135,4 +137,5 @@ if any signing secret is missing.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The bundled code fonts are under the SIL Open Font License 1.1; see
+[licenses.txt](app/src/main/assets/licenses.txt).

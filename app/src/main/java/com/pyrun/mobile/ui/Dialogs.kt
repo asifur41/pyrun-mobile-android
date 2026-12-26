@@ -15,6 +15,7 @@ fun Context.askText(
     initial: String = "",
     number: Boolean = false,
     ok: String = "OK",
+    other: Pair<String, () -> Unit>? = null,
     onText: (String) -> Unit
 ) {
     val input = EditText(this).apply {
@@ -29,9 +30,11 @@ fun Context.askText(
         setPadding(margin, 0, margin, 0)
         addView(input)
     }
-    MaterialAlertDialogBuilder(this).setTitle(title).setView(box)
-        .setPositiveButton(ok) { _, _ -> onText(input.text.toString()) }
-        .setNegativeButton("Cancel", null).show()
+    val builder = MaterialAlertDialogBuilder(this).setTitle(title).setView(box)
+    builder.setPositiveButton(ok) { _, _ -> onText(input.text.toString()) }
+    builder.setNegativeButton("Cancel", null)
+    if (other != null) builder.setNeutralButton(other.first) { _, _ -> other.second() }
+    builder.show()
     input.requestFocus()
 }
 

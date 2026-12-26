@@ -11,6 +11,11 @@
     <attr name="pyAccent" format="color" />
     <attr name="pyMatchMark" format="color" />
     <attr name="pyErrorMark" format="color" />
+    <attr name="pyLineHighlight" format="color" />
+    <attr name="pySelection" format="color" />
+    <attr name="pyCursor" format="color" />
+    <attr name="pyCard" format="color" />
+    <attr name="pyHint" format="color" />
     <attr name="pyTokKeyword" format="color" />
     <attr name="pyTokBuiltin" format="color" />
     <attr name="pyTokString" format="color" />

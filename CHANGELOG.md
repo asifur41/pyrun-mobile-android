@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.0
+
+### Added
+- Five themes (Day, Night, Bluish, Greenish, Reddish) and a Monokai switch with four colour sets
+- Four built-in code fonts: JetBrains Mono, Fira Code, Roboto Mono and Courier Prime
+- Browser-like file tabs with a *+* button, switched on in Settings
+- Two rows of symbol buttons, with an option to move the most used to the front
+- A tutorial on first start, replayable from Settings
+- Developer and Support sections, including an email bug report
+- Code highlighting, auto-format on Run, auto-save interval and save status settings
+- Current line highlight and a line/column status line
+
+### Changed
+- Settings is now a full screen
+- Auto-save writes every few seconds while you type, instead of waiting for a pause
+- Up to 50 files can be open in tabs (was 8); tabs are now off until you switch them on
+
 ## 1.2.0
 
 ### Added

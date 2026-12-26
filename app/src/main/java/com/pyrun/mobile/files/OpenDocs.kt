@@ -5,7 +5,7 @@ data class DocRef(val project: String, val file: String) {
 }
 
 /** The list of files open in tabs, in tab order. Persisted as one string; holds no file contents. */
-class OpenDocs(private val max: Int = 8) {
+class OpenDocs(private val max: Int = 50) {
     private val list = ArrayList<DocRef>()
     val all: List<DocRef> get() = list
 

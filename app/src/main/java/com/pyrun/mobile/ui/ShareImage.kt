@@ -39,10 +39,12 @@ object ShareImage {
     private const val OUTPUT_LINES = 300
     private const val OUTPUT_CHARS = 15_000
 
-    fun render(fileName: String, source: String, output: String?, colors: Colors): Rendered {
+    fun render(
+        fileName: String, source: String, output: String?, colors: Colors, face: Typeface = Typeface.MONOSPACE
+    ): Rendered {
         val width = WIDTH - 2 * PAD
         fun paint(size: Float, color: Int) = TextPaint(Paint.ANTI_ALIAS_FLAG).also {
-            it.typeface = Typeface.MONOSPACE
+            it.typeface = face
             it.textSize = size
             it.color = color
         }
@@ -75,7 +77,7 @@ object ShareImage {
         val canvas = Canvas(bitmap)
         canvas.drawColor(colors.background)
 
-        val title = paint(34f, colors.accent).also { it.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD) }
+        val title = paint(34f, colors.accent).also { it.typeface = Typeface.create(face, Typeface.BOLD) }
         canvas.drawText(fileName, PAD.toFloat(), (PAD + 34).toFloat(), title)
         var y = PAD + TITLE_HEIGHT
         draw(canvas, codeLayout.first, y)

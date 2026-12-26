@@ -1,5 +1,7 @@
 package com.pyrun.mobile.editor
 
+import android.content.res.Configuration
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -41,12 +43,15 @@ import com.pyrun.mobile.ui.ConsoleController
 import com.pyrun.mobile.ui.FindBar
 import com.pyrun.mobile.ui.PaneController
 import com.pyrun.mobile.ui.ShareActions
-import com.pyrun.mobile.ui.SettingsDialog
+import com.pyrun.mobile.ui.SettingsScreen
+import com.pyrun.mobile.ui.SymbolBar
 import com.pyrun.mobile.ui.TabStrip
+import com.pyrun.mobile.ui.Tutorial
 import com.pyrun.mobile.ui.askText
 import com.pyrun.mobile.ui.confirm
 import com.pyrun.mobile.ui.pick
 import com.pyrun.mobile.ui.toast
+import com.pyrun.mobile.utils.Fonts
 import com.pyrun.mobile.utils.StorageUtils
 import com.pyrun.mobile.utils.themeColor
 import java.io.IOException
@@ -62,6 +67,9 @@ class CodeEditorActivity : AppCompatActivity() {
     private val share = ShareActions(this)
     private lateinit var findBar: FindBar
     private lateinit var tabs: TabStrip
+    private lateinit var symbolBar: SymbolBar
+    private lateinit var codeFace: Typeface
+    private var autoSavePending = false
     private val docs = OpenDocs()
     private val highlighter = SyntaxHighlighter()
     private val autocomplete = AutocompleteManager()
@@ -78,13 +86,11 @@ class CodeEditorActivity : AppCompatActivity() {
     private var runProject = ""
     private val errorTail = StringBuilder()
 
-    private val symbols = listOf(
-        "⇥", "⇤", ":", "(", ")", "[", "]", "{", "}", "\"", "'", "=", "#", "_", ".", ",",
-        "+", "-", "*", "/", "<", ">"
-    )
-
-    private val highlightTask = Runnable { b.editor.text?.let { SyntaxSpans.apply(it, highlighter, palette) } }
-    private val autoSaveTask = Runnable { saveIfDirty() }
+    private val highlightTask = Runnable { highlight() }
+    private val autoSaveTask = Runnable {
+        autoSavePending = false
+        saveIfDirty()
+    }
 
     private val importLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { importFrom(it) } }
@@ -139,7 +145,10 @@ class CodeEditorActivity : AppCompatActivity() {
             closeFindOnBack.isEnabled = shown
             updateQuickBarVisibility()
         }
-        tabs = TabStrip(b.tabScroll, b.tabs, onSelect = { switchTo(it) }, onClose = { closeTab(it) })
+        tabs = TabStrip(
+            b.tabScroll, b.tabs, onSelect = { switchTo(it) }, onClose = { closeTab(it) }, onNew = { promptNewTab() }
+        )
+        symbolBar = SymbolBar(b.symbolScroll, b.symbolTop, b.symbolBottom) { tapSymbol(it) }
         onBackPressedDispatcher.addCallback(this, closeFindOnBack)
         onBackPressedDispatcher.addCallback(this, closeOutputOnBack) // added last, so it goes first
         b.argsText.doAfterTextChanged { text ->
@@ -152,7 +161,20 @@ class CodeEditorActivity : AppCompatActivity() {
         }
 
         applySettings()
-        b.editor.onCursorChanged = { if (!loading) refreshQuickBar() }
+        b.editor.onCursorChanged = {
+            if (!loading) {
+                refreshQuickBar()
+                updateStatus()
+            }
+        }
+        b.editor.onCharTyped = { countSymbol(it) }
+        // Turning the phone or opening the keyboard changes how much room there is for the bars.
+        b.root.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) b.root.post {
+                renderSymbols()
+                updateQuickBarVisibility()
+            }
+        }
         b.editor.onHistoryChanged = { updateHistoryItems() }
         b.editor.onZoom = { app.settings.fontSp = it.toInt() }
         b.editor.addTextChangedListener(object : TextWatcher {
@@ -162,9 +184,8 @@ class CodeEditorActivity : AppCompatActivity() {
                 ui.removeCallbacks(highlightTask)
                 ui.postDelayed(highlightTask, 120)
                 if (loading) return
-                if (!dirty) { dirty = true; updateSubtitle() }
-                ui.removeCallbacks(autoSaveTask)
-                if (app.settings.autoSave) ui.postDelayed(autoSaveTask, AUTO_SAVE_DELAY_MS)
+                if (!dirty) { dirty = true; updateTitle() }
+                scheduleAutoSave()
                 refreshQuickBar()
             }
         })
@@ -174,7 +195,15 @@ class CodeEditorActivity : AppCompatActivity() {
         docs.restore(app.settings.openTabs)
         docs.retain { exists(it) }
         loadFile(project, file)
-        if (!app.settings.introSeen) showIntro()
+        val reopenAt = app.reopenSettingsAt
+        app.reopenSettingsAt = null
+        if (reopenAt != null) showSettings(reopenAt)
+        else if (!app.settings.introSeen) showTutorial(firstRun = true)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        b.root.post { renderSymbols() }
     }
 
     // ---------- menu ----------
@@ -221,7 +250,7 @@ class CodeEditorActivity : AppCompatActivity() {
             R.id.action_share -> share.show(file, b.editor.text.toString(), console.content)
             R.id.action_console -> console.show(!console.isShown)
             R.id.action_settings -> showSettings()
-            R.id.action_help -> showIntro()
+            R.id.action_help -> showTutorial(firstRun = false)
             else -> return super.onOptionsItemSelected(item)
         }
         return true
@@ -280,10 +309,13 @@ class CodeEditorActivity : AppCompatActivity() {
             b.editor.load(text, state?.history ?: UndoRedo(), state?.selection ?: 0)
             loading = false
             dirty = false
+            if (!app.settings.tabsEnabled) docs.retain { false }
             docs.open(doc)
             syncArgs()
             renderTabs()
-            updateSubtitle()
+            updateTitle()
+            updateStatus()
+            renderSymbols()
             refreshQuickBar()
             ui.removeCallbacks(highlightTask)
             ui.post(highlightTask)
@@ -310,7 +342,7 @@ class CodeEditorActivity : AppCompatActivity() {
 
     private fun renderTabs() {
         app.settings.openTabs = docs.serialize()
-        tabs.render(docs.all, current)
+        tabs.render(docs.all, current, app.settings.tabsEnabled)
     }
 
     private fun closeTab(doc: DocRef) {
@@ -327,19 +359,38 @@ class CodeEditorActivity : AppCompatActivity() {
         if (next != null) loadFile(next.project, next.file) else renderTabs()
     }
 
-    private fun saveNow(): Boolean = try {
+    /** Saves every few seconds while there are unsaved changes, if auto-save is on. */
+    private fun scheduleAutoSave() {
+        if (autoSavePending || !app.settings.autoSave) return
+        autoSavePending = true
+        ui.postDelayed(autoSaveTask, app.settings.autoSaveSeconds * 1000L)
+    }
+
+    private fun cancelAutoSave() {
         ui.removeCallbacks(autoSaveTask)
+        autoSavePending = false
+    }
+
+    private fun saveNow(): Boolean = try {
+        cancelAutoSave()
         app.files.write(project, file, b.editor.text.toString())
         dirty = false
-        updateSubtitle()
+        updateTitle()
         true
     } catch (e: Exception) { toast("Save failed: ${e.message}"); false }
 
     private fun saveIfDirty(): Boolean = !dirty || saveNow()
 
-    private fun promptNewFile() = askText("New file", "file_name", ok = "Create") { input ->
+    private fun promptNewFile() = askText("New file", "file_name", ok = "Create") { createAndOpen(it) }
+
+    /** The "+" of the tab strip: a new file in a new tab, or one that already exists. */
+    private fun promptNewTab() = askText(
+        "New file in $project", "file_name", ok = "Create", other = "Open existing" to { promptOpenFile() }
+    ) { createAndOpen(it) }
+
+    private fun createAndOpen(input: String) {
         try {
-            if (!saveIfDirty()) return@askText
+            if (!saveIfDirty()) return
             val name = app.files.createFile(project, input, FileManager.STARTER)
             switchTo(DocRef(project, name))
         } catch (e: Exception) { toast(e.message ?: "Cannot create file") }
@@ -363,7 +414,7 @@ class CodeEditorActivity : AppCompatActivity() {
     }
 
     private fun confirmDelete() = confirm("Delete $file?", "This cannot be undone.", "Delete") {
-        ui.removeCallbacks(autoSaveTask)
+        cancelAutoSave()
         val doc = current
         app.files.delete(doc.project, doc.file)
         dirty = false
@@ -422,7 +473,7 @@ class CodeEditorActivity : AppCompatActivity() {
             "Delete"
         ) {
             try {
-                ui.removeCallbacks(autoSaveTask)
+                cancelAutoSave()
                 app.files.deleteProject(doomed)
                 app.settings.setArgs(doomed, "")
                 showCode()
@@ -483,6 +534,7 @@ class CodeEditorActivity : AppCompatActivity() {
     private fun deleteAllData() {
         if (!notRunning()) return
         ui.removeCallbacksAndMessages(null)
+        autoSavePending = false
         dirty = false
         // Otherwise Android would put the old editor text back after recreate(), and it would be saved again.
         b.root.isSaveFromParentEnabled = false
@@ -525,11 +577,11 @@ class CodeEditorActivity : AppCompatActivity() {
         if (start >= 0) b.editor.apply(operation(b.editor.text.toString(), start, b.editor.selectionEnd))
     }
 
-    private fun formatCode() {
+    private fun formatCode(quiet: Boolean = false) {
         val before = b.editor.text.toString()
         val after = PythonFormatter.format(before)
-        if (after == before) toast("Nothing to format")
-        else b.editor.replaceDocument(after)
+        if (after != before) b.editor.replaceDocument(after)
+        else if (!quiet) toast("Nothing to format")
     }
 
     private fun promptGoToLine() = askText("Go to line", "Line number", number = true, ok = "Go") {
@@ -568,7 +620,9 @@ class CodeEditorActivity : AppCompatActivity() {
                 }
             }
         }
+        if (app.settings.autoFormat) formatCode(quiet = true)
         saveNow()
+        renderSymbols()
         findBar.hide()
         console.clear()
         console.show(true)
@@ -653,6 +707,11 @@ class CodeEditorActivity : AppCompatActivity() {
     // ---------- settings and help ----------
     private fun applySettings() {
         val s = app.settings
+        codeFace = Fonts.typeface(this, s.font)
+        b.editor.codeTypeface = codeFace
+        b.consoleText.typeface = codeFace
+        b.inputText.typeface = codeFace
+        b.argsText.typeface = codeFace
         b.editor.fontSp = s.fontSp.toFloat()
         b.editor.showLineNumbers = s.lineNumbers
         b.editor.wordWrap = s.wordWrap
@@ -663,37 +722,49 @@ class CodeEditorActivity : AppCompatActivity() {
         updateBackToCode()
     }
 
-    private fun showSettings() = SettingsDialog.show(
+    /** Settings changed while the editor is up. */
+    private fun onSettingsChanged() {
+        applySettings()
+        if (!app.settings.tabsEnabled) docs.retain { it == current }
+        renderTabs()
+        highlight()
+        cancelAutoSave()
+        if (dirty) scheduleAutoSave()
+        renderSymbols()
+        refreshQuickBar()
+        updateStatus()
+    }
+
+    private fun highlight() {
+        val text = b.editor.text ?: return
+        if (app.settings.highlight) SyntaxSpans.apply(text, highlighter, palette) else SyntaxSpans.clear(text)
+    }
+
+    private fun showSettings(scrollTo: Int = 0) = SettingsScreen(
         this, app.settings,
-        SettingsDialog.Actions(
-            onChanged = {
-                applySettings()
-                refreshQuickBar()
-            },
-            onTheme = { theme ->
-                if (notRunning() && saveIfDirty()) {
-                    rememberCurrent()
-                    app.settings.theme = theme
-                    recreate()
-                }
+        SettingsScreen.Actions(
+            onChanged = { onSettingsChanged() },
+            canChangeLook = { notRunning() && saveIfDirty() },
+            onLookChanged = { scroll ->
+                rememberCurrent()
+                app.reopenSettingsAt = scroll
+                recreate()
             },
             onBackup = { archives.backupAll() },
             onImport = { if (notRunning()) archives.importZip() },
             onClearTemporary = { clearTemporary() },
             onDeleteAll = { confirmDeleteAll() },
-            onTour = { showIntro() }
+            onTutorial = { showTutorial(firstRun = false) }
         )
-    )
+    ).show(scrollTo)
 
-    private fun showIntro() {
-        app.settings.introSeen = true
-        MaterialAlertDialogBuilder(this).setTitle(R.string.intro_title).setMessage(R.string.intro)
-            .setPositiveButton(R.string.start, null)
-            .setNeutralButton(R.string.open_samples) { _, _ -> promptSamples() }
-            .show()
-    }
+    private fun showTutorial(firstRun: Boolean) = Tutorial(
+        this, app.settings.themeStyle,
+        onSamples = if (firstRun) ({ promptSamples() }) else null,
+        onClosed = { app.settings.introSeen = true }
+    ).show()
 
-    // ---------- quick bar (autocomplete, snippets or symbols) ----------
+    // ---------- quick bar (suggestions and snippets), symbol rows and status line ----------
     private fun refreshQuickBar() {
         val text = b.editor.text ?: return
         val cursor = b.editor.selectionStart
@@ -707,27 +778,45 @@ class CodeEditorActivity : AppCompatActivity() {
             }
             autocomplete.suggest(source, cursor).forEach { s -> b.quickBar.addView(chip(s) { applySuggestion(s) }) }
         }
-        if (b.quickBar.childCount == 0 && app.settings.symbolBar) {
-            symbols.forEach { label -> b.quickBar.addView(chip(label) { tapSymbol(label) }) }
-        }
         updateQuickBarVisibility()
     }
 
-    /** Hidden while the input row or find bar need the space, or when it has nothing to show. */
+    /** True when the screen is too low for every bar: landscape, or a small phone with the keyboard up. */
+    private val cramped: Boolean
+        get() = b.root.height > 0 && b.root.height < CRAMPED_HEIGHT_DP * resources.displayMetrics.density
+
+    private fun renderSymbols() = symbolBar.render(
+        SymbolOrder.parse(app.settings.symbolCounts), app.settings.smartSymbols, codeFace, oneRow = cramped
+    )
+
+    private fun countSymbol(typed: String) {
+        val counts = SymbolOrder.parse(app.settings.symbolCounts)
+        val next = SymbolOrder.bump(counts, typed)
+        if (next !== counts) app.settings.symbolCounts = SymbolOrder.serialize(next)
+    }
+
+    /** Hidden while the input row or find bar need the space, or when there is nothing to show. */
     private fun updateQuickBarVisibility() {
         // In Flip view the code pane is separate from the input row, so the two do not compete.
         val inputInTheWay = console.isTakingInput && !(panes.isFlip && panes.isCodeVisible)
-        val needed = b.quickBar.childCount > 0 && !inputInTheWay &&
-            b.findBar.root.visibility != View.VISIBLE
-        b.quickScroll.visibility = if (needed) View.VISIBLE else View.GONE
+        val room = !inputInTheWay && b.findBar.root.visibility != View.VISIBLE
+        fun show(view: View, on: Boolean) {
+            val wanted = if (on) View.VISIBLE else View.GONE
+            if (view.visibility != wanted) view.visibility = wanted
+        }
+        val suggesting = room && b.quickBar.childCount > 0
+        show(b.quickScroll, suggesting)
+        show(b.symbolScroll, room && app.settings.symbolBar)
+        show(b.statusBar, !cramped && !(suggesting && app.settings.symbolBar))
         panes.refresh()
     }
 
     private fun tapSymbol(label: String) {
         when (label) {
-            "⇥" -> if (b.editor.hasSelection()) editLines(EditOps::indent) else b.editor.insertAtCursor(EditOps.INDENT)
-            "⇤" -> editLines(EditOps::dedent)
-            else -> b.editor.insertAtCursor(label)
+            SymbolOrder.INDENT ->
+                if (b.editor.hasSelection()) editLines(EditOps::indent) else b.editor.insertAtCursor(EditOps.INDENT)
+            SymbolOrder.DEDENT -> editLines(EditOps::dedent)
+            else -> b.editor.insertAtCursor(label) // counted by onCharTyped, like a typed key
         }
     }
 
@@ -742,21 +831,39 @@ class CodeEditorActivity : AppCompatActivity() {
         val d = resources.displayMetrics.density
         return TextView(this).apply {
             text = label
-            typeface = android.graphics.Typeface.MONOSPACE
-            textSize = 15f
+            typeface = codeFace
+            textSize = 14f
             setTextColor(themeColor(R.attr.pyEditorFg))
             setBackgroundResource(R.drawable.bg_chip)
-            setPadding((14 * d).toInt(), (8 * d).toInt(), (14 * d).toInt(), (8 * d).toInt())
+            setPadding((12 * d).toInt(), (6 * d).toInt(), (12 * d).toInt(), (6 * d).toInt())
             layoutParams = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                .apply { setMargins((4 * d).toInt(), (4 * d).toInt(), (4 * d).toInt(), (4 * d).toInt()) }
+                .apply { setMargins((3 * d).toInt(), (3 * d).toInt(), (3 * d).toInt(), (3 * d).toInt()) }
             setOnClickListener { onClick() }
         }
     }
 
-    private fun updateSubtitle() { b.toolbar.subtitle = "$project/$file${if (dirty) " •" else ""}" }
+    /** The file name heads the screen; a dot in front of it means unsaved changes. */
+    private fun updateTitle() {
+        b.toolbar.title = if (dirty) "• $file" else file
+        b.toolbar.subtitle = project
+        updateStatus()
+    }
+
+    private fun updateStatus() {
+        val source = b.editor.text ?: return
+        val cursor = b.editor.selectionStart.coerceIn(0, source.length)
+        val line = EditOps.lineNumber(source, cursor)
+        val column = cursor - source.lastIndexOf('\n', cursor - 1).let { if (cursor == 0) -1 else it }
+        var status = "Ln $line, Col $column"
+        if (app.settings.saveIndicator) status += if (dirty) "   ·   Not saved yet" else "   ·   Saved"
+        b.statusBar.text = status
+    }
 
     // ---------- lifecycle ----------
     override fun onPause() { super.onPause(); saveIfDirty() }
+
+    /** Coming back to the app is a calm moment to put the most used symbols first. */
+    override fun onResume() { super.onResume(); renderSymbols() }
 
     override fun onDestroy() {
         ui.removeCallbacksAndMessages(null)
@@ -765,7 +872,7 @@ class CodeEditorActivity : AppCompatActivity() {
     }
 
     private companion object {
-        const val AUTO_SAVE_DELAY_MS = 1500L
+        const val CRAMPED_HEIGHT_DP = 420
         const val ERROR_TAIL_CHARS = 8000
         val CODE_ACTIONS = setOf(
             R.id.action_undo, R.id.action_redo, R.id.action_find, R.id.action_goto, R.id.action_snippet,

@@ -45,13 +45,53 @@ class EditorSettingsTest {
     @Test fun `an upgraded install keeps its choices and gets the old behaviour`() {
         // What 1.1.0 stored.
         prefs.values.putAll(mapOf("theme" to 2, "font_sp" to 18, "word_wrap" to true, "intro_seen" to true))
-        assertEquals(2, settings.theme)
+        // The old third theme was Monokai: it is now the toggle, on its first colour set.
+        assertTrue(settings.monokai)
+        assertEquals("Monokai Classic", settings.lookName)
         assertEquals(18, settings.fontSp)
         assertTrue(settings.wordWrap)
         assertTrue(settings.introSeen)
         assertEquals(EditorSettings.LAYOUT_SPLIT, settings.layoutMode)
         assertFalse(settings.argsEnabled)
         assertEquals("", settings.args("default"))
+        // Everything added since starts switched to the familiar behaviour.
+        assertFalse(settings.tabsEnabled)
+        assertTrue(settings.smartSymbols)
+        assertEquals(0, settings.font)
+        assertEquals(5, settings.autoSaveSeconds)
+    }
+
+    @Test fun `old light and dark choices become day and night`() {
+        prefs.values["theme"] = 1
+        assertEquals(EditorSettings.THEME_DAY, settings.theme)
+        assertFalse(settings.monokai)
+        prefs.values["theme"] = 0
+        assertEquals(EditorSettings.THEME_NIGHT, settings.theme)
+        assertFalse(settings.monokai)
+    }
+
+    @Test fun `a new choice of theme wins over the old stored one`() {
+        prefs.values["theme"] = 2
+        settings.monokai = false
+        settings.theme = 3
+        assertEquals("Greenish", settings.lookName)
+    }
+
+    @Test fun `monokai keeps the chosen theme for later`() {
+        settings.theme = 4
+        settings.monokai = true
+        settings.monokaiVariant = 3
+        assertEquals("Monokai Dark Soda", settings.lookName)
+        settings.monokai = false
+        assertEquals("Reddish", settings.lookName)
+    }
+
+    @Test fun `stored numbers that are out of range are tolerated`() {
+        prefs.values.putAll(mapOf("look_theme" to 99, "monokai_variant" to -4, "auto_save_choice" to 7))
+        assertEquals("Reddish", settings.lookName)
+        assertEquals(10, settings.autoSaveSeconds)
+        settings.monokai = true
+        assertEquals("Monokai Classic", settings.lookName)
     }
 
     @Test fun `new choices persist`() {
@@ -78,6 +118,7 @@ class EditorSettingsTest {
         settings.setArgs("a", "1")
         settings.reset()
         assertTrue(prefs.values.isEmpty())
-        assertEquals(0, settings.theme)
+        assertEquals(EditorSettings.THEME_NIGHT, settings.theme)
+        assertFalse(settings.monokai)
     }
 }

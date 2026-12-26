@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
@@ -32,6 +34,20 @@ class CodeEditorView @JvmOverloads constructor(
     var onHistoryChanged: (() -> Unit)? = null
     /** Called after a pinch gesture with the new text size in sp. */
     var onZoom: ((Float) -> Unit)? = null
+    /** Called with each single character the user types or inserts from the symbol bar. */
+    var onCharTyped: ((String) -> Unit)? = null
+
+    /** The code font, used for the text and the line numbers. */
+    var codeTypeface: Typeface = Typeface.MONOSPACE
+        set(value) {
+            field = value
+            typeface = value
+            if (!ready) return
+            numberPaint.typeface = value
+            gutterWidth = -1 // another font, another digit width
+            updateGutter()
+            invalidate()
+        }
 
     var autoIndent = true
     var autoPair = true
@@ -61,6 +77,7 @@ class CodeEditorView @JvmOverloads constructor(
     private val numberPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val gutterBg = Paint().apply { color = context.themeColor(R.attr.pyGutterBg) }
     private val divider = Paint().apply { color = context.themeColor(R.attr.pyDivider); strokeWidth = density }
+    private val linePaint = Paint().apply { color = context.themeColor(R.attr.pyLineHighlight) }
     private var gutterWidth = -1
     private var ready = false // text callbacks fire inside the super constructor, before fields exist
 
@@ -92,6 +109,13 @@ class CodeEditorView @JvmOverloads constructor(
         setHorizontallyScrolling(true)
         setBackgroundColor(context.themeColor(R.attr.pyEditorBg))
         setTextColor(context.themeColor(R.attr.pyEditorFg))
+        highlightColor = context.themeColor(R.attr.pySelection)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            textCursorDrawable = GradientDrawable().apply {
+                setColor(context.themeColor(R.attr.pyCursor))
+                setSize((2 * density).toInt(), 0)
+            }
+        }
         filters = arrayOf(AutoIndentFilter())
         numberPaint.color = context.themeColor(R.attr.pyGutterFg)
         numberPaint.typeface = Typeface.MONOSPACE
@@ -196,7 +220,9 @@ class CodeEditorView @JvmOverloads constructor(
 
     override fun onSelectionChanged(selStart: Int, selEnd: Int) {
         super.onSelectionChanged(selStart, selEnd)
-        if (ready) onCursorChanged?.invoke()
+        if (!ready) return
+        invalidate() // the current-line highlight moves with the cursor
+        onCursorChanged?.invoke()
     }
 
     /** Route the system's Undo/Redo menu items and Ctrl+Z to our history. */
@@ -240,7 +266,24 @@ class CodeEditorView @JvmOverloads constructor(
         }
     }
 
+    /** Shades the line of code holding the cursor, all of its screen lines when it wraps. Drawn under the text. */
+    private fun drawCurrentLine(canvas: Canvas) {
+        val l = layout ?: return
+        val source = text ?: return
+        val cursor = selectionStart
+        if (cursor < 0 || cursor != selectionEnd || cursor > source.length) return
+        var first = l.getLineForOffset(cursor)
+        var last = first
+        while (first > 0 && source[l.getLineStart(first) - 1] != '\n') first--
+        while (last < l.lineCount - 1 && l.getLineEnd(last).let { it in 1..source.length && source[it - 1] != '\n' }) last++
+        canvas.drawRect(
+            scrollX.toFloat(), (l.getLineTop(first) + totalPaddingTop).toFloat(),
+            (scrollX + width).toFloat(), (l.getLineBottom(last) + totalPaddingTop).toFloat(), linePaint
+        )
+    }
+
     override fun onDraw(canvas: Canvas) {
+        drawCurrentLine(canvas)
         super.onDraw(canvas)
         if (!showLineNumbers) return
         val l = layout ?: return
@@ -285,7 +328,10 @@ class CodeEditorView @JvmOverloads constructor(
             clearMarks()
             val change = typed
             typed = null
-            if (change != null) assist(s, change)
+            if (change != null) {
+                if (change.text.length == 1) onCharTyped?.invoke(change.text)
+                assist(s, change)
+            }
             onHistoryChanged?.invoke()
         }
     }

@@ -1,217 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
+    android:layout_height="match_parent"
+    android:background="?attr/pyEditorBg"
+    android:orientation="vertical">
+
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingStart="24dp"
-        android:paddingEnd="24dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp">
-
+        android:layout_height="?attr/actionBarSize"
+        android:background="?attr/pyGutterBg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <ImageView
+            android:id="@+id/settingsBack"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="?attr/selectableItemBackground"
+            android:contentDescription="@string/back"
+            android:padding="16dp"
+            android:src="@drawable/ic_arrow_back" />
         <TextView
-            android:id="@+id/lookHeader"
-            style="@style/SettingsHeader"
-            android:text="@string/look_and_feel" />
-        <LinearLayout
-            android:id="@+id/lookBody"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
-            <RadioGroup
-                android:id="@+id/themeGroup"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/theme"
-                android:orientation="horizontal" />
-            <RadioGroup
-                android:id="@+id/layoutGroup"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/layout_mode"
-                android:orientation="horizontal" />
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/layout_note"
-                android:textSize="12sp" />
-            <TextView
-                android:id="@+id/fontLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:paddingTop="8dp" />
-            <SeekBar
-                android:id="@+id/fontSize"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/editorHeader"
-            style="@style/SettingsHeader"
-            android:text="@string/editor" />
-        <LinearLayout
-            android:id="@+id/editorBody"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/lineNumbers"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/line_numbers" />
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/wordWrap"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/word_wrap" />
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/programArgs"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/program_args" />
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/program_args_note"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/typingHeader"
-            style="@style/SettingsHeader"
-            android:text="@string/typing" />
-        <LinearLayout
-            android:id="@+id/typingBody"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/autoIndent"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/auto_indent" />
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/autoPair"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/auto_pair" />
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/suggestions"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/suggestions" />
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/symbolBar"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/symbol_bar" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/savingHeader"
-            style="@style/SettingsHeader"
-            android:text="@string/saving" />
-        <LinearLayout
-            android:id="@+id/savingBody"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/autoSave"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/auto_save" />
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/auto_save_note"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/dataHeader"
-            style="@style/SettingsHeader"
-            android:text="@string/projects_backup" />
-        <LinearLayout
-            android:id="@+id/dataBody"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/backupAll"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/backup_all" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/importZip"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/import_zip" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/clearTemporary"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/clear_temporary" />
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/clear_temporary_note"
-                android:textSize="12sp" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/deleteAllData"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/delete_all_data" />
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/delete_all_note"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/aboutHeader"
-            style="@style/SettingsHeader"
-            android:text="@string/about" />
-        <LinearLayout
-            android:id="@+id/aboutBody"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
-            <TextView
-                android:id="@+id/version"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingBottom="4dp"
-                android:textIsSelectable="true" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/quickTour"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/help" />
-        </LinearLayout>
+            android:text="@string/settings_title"
+            android:textColor="?attr/pyEditorFg"
+            android:textSize="20sp"
+            android:textStyle="bold" />
     </LinearLayout>
-</ScrollView>
+
+    <ScrollView
+        android:id="@+id/settingsScroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <LinearLayout
+            android:id="@+id/settingsList"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="24dp" />
+    </ScrollView>
+</LinearLayout>

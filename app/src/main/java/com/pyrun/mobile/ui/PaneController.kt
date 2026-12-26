@@ -109,7 +109,8 @@ class PaneController(
 
     private fun clamp(wanted: Int): Int {
         fun heightOf(v: View) = if (v.visibility == View.VISIBLE) v.height else 0
-        val minEditor = dp(MIN_EDITOR_DP) + heightOf(b.findBar.root) + heightOf(b.quickScroll)
+        val minEditor = dp(MIN_EDITOR_DP) + heightOf(b.findBar.root) + heightOf(b.quickScroll) +
+            heightOf(b.symbolScroll) + heightOf(b.statusBar)
         val minConsole = dp(if (takingInput) MIN_CONSOLE_INPUT_DP else MIN_CONSOLE_DP)
         return PaneMath.consolePercent(wanted, b.workArea.height, minEditor, minConsole)
     }
