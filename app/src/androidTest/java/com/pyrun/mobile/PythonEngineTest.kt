@@ -28,7 +28,9 @@ class PythonEngineTest {
     @After fun tearDown() { inst.runOnMainSync { engine.cleanup() } }
 
     /** [answers] are sent to input() calls in order; after they run out, end of input is sent. */
-    private fun run(code: String, waitSec: Long = 20, answers: List<String> = emptyList()): Triple<String, String, ExecutionResult?> {
+    private fun run(
+        code: String, waitSec: Long = 20, answers: List<String> = emptyList(), args: List<String> = emptyList()
+    ): Triple<String, String, ExecutionResult?> {
         val pending = ArrayDeque(answers)
         val out = StringBuffer(); val err = StringBuffer()
         var result: ExecutionResult? = null
@@ -40,7 +42,7 @@ class PythonEngineTest {
                 }
                 override fun onInputRequested() { engine.sendInput(pending.removeFirstOrNull()) }
                 override fun onFinished(r: ExecutionResult) { result = r; latch.countDown() }
-            })
+            }, args)
         }
         latch.await(waitSec, TimeUnit.SECONDS)
         return Triple(out.toString(), err.toString(), result)
@@ -70,6 +72,11 @@ class PythonEngineTest {
     @Test fun inputReceivesTypedLines() {
         val (out, _, r) = run("a = input('A? ')\nb = input('B? ')\nprint(a + b)", answers = listOf("py", "run"))
         assertEquals("A? B? pyrun\n", out); assertEquals(ExecutionStatus.SUCCESS, r?.status)
+    }
+
+    @Test fun argumentsReachSysArgv() {
+        val (out, _, r) = run("import sys\nprint(sys.argv)", args = listOf("a b", "-x"))
+        assertEquals("['t.py', 'a b', '-x']\n", out); assertEquals(ExecutionStatus.SUCCESS, r?.status)
     }
 
     @Test fun endOfInputRaisesEOF() {

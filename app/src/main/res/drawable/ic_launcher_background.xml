@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The diagonal gradient of the logo's tile, continued to the edges of the adaptive icon. See art/make_icons.py. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="315" android:startColor="#3B4751" android:endColor="#08080A" />
+</shape>

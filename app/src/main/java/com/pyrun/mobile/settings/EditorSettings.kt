@@ -20,6 +20,33 @@ class EditorSettings(private val prefs: SharedPreferences) {
     /** Share of the work area taken by the console, in percent. */
     var consolePercent by int("console_percent", 38)
     var openTabs by string("open_tabs", "")
+    /** [LAYOUT_SPLIT] (the default, and how PyRun has always looked) or [LAYOUT_FLIP]. */
+    var layoutMode by int("layout_mode", LAYOUT_SPLIT)
+    var argsEnabled by bool("args_enabled", false)
+    /** The sections of the settings dialog that are expanded, comma separated. */
+    var openSections by string("settings_open", "look,editor")
+
+    /** The text of the arguments box, kept per project. */
+    fun args(project: String): String = prefs.getString(argsKey(project), "") ?: ""
+
+    fun setArgs(project: String, value: String) {
+        val edit = prefs.edit()
+        if (value.isEmpty()) edit.remove(argsKey(project)) else edit.putString(argsKey(project), value)
+        edit.apply()
+    }
+
+    fun renameArgs(old: String, new: String) {
+        val value = args(old)
+        setArgs(old, "")
+        setArgs(new, value)
+    }
+
+    /** Forgets every setting, including the open project and tabs. Returns once it is on disk. */
+    fun reset() {
+        prefs.edit().clear().commit()
+    }
+
+    private fun argsKey(project: String) = "args/$project"
 
     /** Dark is the original PyRun look and stays the default. */
     val themeStyle: Int
@@ -45,5 +72,8 @@ class EditorSettings(private val prefs: SharedPreferences) {
 
     companion object {
         val THEMES = listOf("Dark", "Light", "Monokai")
+        const val LAYOUT_SPLIT = 0
+        const val LAYOUT_FLIP = 1
+        val LAYOUTS = listOf("Split view", "Flip view")
     }
 }

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.0
+
+### Added
+- Flip view (code and output one at a time) alongside the existing Split view, which now keeps both panes usable
+- Share the current file as text or a PNG picture, optionally with the latest output
+- Optional program arguments passed to `sys.argv`
+- Settings grouped into folding sections; descriptions for the sample programs
+- *Clear temporary files* and *Delete all data*
+- New launcher icon
+
+### Changed
+- Releases are published by their own workflow, `release.yaml`
+- Sharing output from the console no longer includes private app folder names
+
 ## 1.1.0
 
 ### Added

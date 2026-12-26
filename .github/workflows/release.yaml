@@ -1,0 +1,61 @@
+name: Release
+
+# Publishes a GitHub release for a version tag such as v1.2.0. The tag must match versionName in
+# app/build.gradle.kts. The build, tests, signing and APK checks are the ones in build-apk.yml.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    uses: ./.github/workflows/build-apk.yml
+    secrets:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4 # for CHANGELOG.md
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: pyrun-mobile-release-apk
+          path: dist
+
+      - name: Check the APK and its checksum
+        run: |
+          cd dist
+          sha256sum --check ./*.apk.sha256
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          # The "## <version>" section of the changelog; GitHub's generated notes if there is none.
+          awk -v version="$version" '
+            /^## / { wanted = ($2 == version); next }
+            wanted { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            notes=(--notes-file "$RUNNER_TEMP/notes.md")
+          else
+            notes=(--generate-notes)
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/*.apk dist/*.apk.sha256 --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "PyRun $version" "${notes[@]}"

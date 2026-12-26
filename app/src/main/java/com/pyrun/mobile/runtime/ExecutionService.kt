@@ -51,12 +51,13 @@ class ExecutionService : Service() {
         val code = data.getString(Protocol.KEY_CODE).orEmpty()
         val filename = data.getString(Protocol.KEY_FILENAME).orEmpty()
         val workdir = data.getString(Protocol.KEY_WORKDIR).orEmpty()
+        val args = data.getStringArray(Protocol.KEY_ARGS) ?: emptyArray()
         client = msg.replyTo
         send(Protocol.MSG_STARTED, runId, Process.myPid())
-        worker.execute { runScript(runId, code, filename, workdir) }
+        worker.execute { runScript(runId, code, filename, workdir, args) }
     }
 
-    private fun runScript(runId: Int, code: String, filename: String, workdir: String) {
+    private fun runScript(runId: Int, code: String, filename: String, workdir: String, args: Array<String>) {
         val sink = OutputSink { stream, text -> send(Protocol.MSG_OUT, stream, runId, text) }
         var exitCode = 1
         val clock = RunClock { SystemClock.elapsedRealtime() }.also { it.start() }
@@ -89,7 +90,7 @@ class ExecutionService : Service() {
             try {
                 exitCode = Python.getInstance()
                     .getModule("runner")
-                    .callAttr("run", code, filename, workdir, sink, input)
+                    .callAttr("run", code, filename, workdir, sink, input, args)
                     .toInt()
             } finally {
                 flusher.cancel(false)

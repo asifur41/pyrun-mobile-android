@@ -5,23 +5,21 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.text.Editable
-import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.widget.LinearLayout
 import android.widget.TextView
 import com.pyrun.mobile.R
 import com.pyrun.mobile.databinding.ActivityCodeEditorBinding
+import com.pyrun.mobile.files.ShareText
 import com.pyrun.mobile.runtime.OutputCapture
 import com.pyrun.mobile.runtime.PythonEngine
-import com.pyrun.mobile.settings.EditorSettings
 import com.pyrun.mobile.utils.themeColor
 
-/** The output panel: text, copy/share/clear, drag to resize, error shortcut and the input() row. */
+/** The output panel: text, copy/share/clear, error shortcut and the input() row. [PaneController] places it. */
 class ConsoleController(
     private val b: ActivityCodeEditorBinding,
-    private val settings: EditorSettings,
+    private val panes: PaneController,
     /** Delivers a typed line (null = end of input). Returns false if the script is not waiting. */
     private val sendInput: (String?) -> Boolean,
     private val onLayoutChanged: () -> Unit
@@ -35,7 +33,9 @@ class ConsoleController(
     private val echoColor = context.themeColor(R.attr.pyAccent)
     private val text: Editable get() = b.consoleText.text as Editable
 
-    val isShown: Boolean get() = b.consolePanel.visibility == View.VISIBLE
+    val isShown: Boolean get() = panes.isConsoleOpen
+    /** The text on screen, for sharing. */
+    val content: String get() = text.toString()
     /** True from the first input() of a run until the run ends. */
     val isTakingInput: Boolean get() = b.inputRow.visibility == View.VISIBLE
 
@@ -50,13 +50,13 @@ class ConsoleController(
         b.inputText.setOnEditorActionListener { _, action, _ ->
             if (action == EditorInfo.IME_ACTION_SEND || action == EditorInfo.IME_NULL) { submit(); true } else false
         }
-        b.consoleHeader.setOnTouchListener { header, event -> drag(header, event) }
-        applyShare(settings.consolePercent)
     }
 
-    fun show(visible: Boolean) {
-        b.consolePanel.visibility = if (visible) View.VISIBLE else View.GONE
-        onLayoutChanged()
+    fun show(visible: Boolean) = panes.showConsole(visible)
+
+    /** Scrolls to the newest output if some arrived while the console was not on screen. */
+    fun onShown() {
+        if (panes.takeUnseenOutput()) scrollToEnd()
     }
 
     fun clear() {
@@ -66,11 +66,13 @@ class ConsoleController(
 
     fun output(stream: PythonEngine.Stream, chunk: String) {
         capture.append(text, stream, chunk)
+        panes.noteOutput()
         scrollToEnd()
     }
 
     fun system(message: String) {
         capture.appendSystem(text, message)
+        panes.noteOutput()
         scrollToEnd()
     }
 
@@ -83,13 +85,13 @@ class ConsoleController(
     fun hideErrorJump() { b.errorJump.visibility = View.GONE }
 
     fun requestInput() {
-        if (!isShown) b.consolePanel.visibility = View.VISIBLE
         b.inputRow.visibility = View.VISIBLE
         setSendEnabled(true)
-        applyShare(maxOf(settings.consolePercent, INPUT_PERCENT))
-        onLayoutChanged()
+        panes.takingInput = true
+        panes.showConsole(true, keepKeyboard = true)
         b.inputText.requestFocus()
-        keyboard().showSoftInput(b.inputText, InputMethodManager.SHOW_IMPLICIT)
+        // Posted: in Flip view the console may only just have become visible.
+        b.inputText.post { keyboard().showSoftInput(b.inputText, InputMethodManager.SHOW_IMPLICIT) }
         scrollToEnd()
     }
 
@@ -102,7 +104,7 @@ class ConsoleController(
         }
         b.inputText.setText("")
         b.inputRow.visibility = View.GONE
-        applyShare(settings.consolePercent)
+        panes.takingInput = false
         onLayoutChanged()
     }
 
@@ -144,42 +146,11 @@ class ConsoleController(
 
     private fun share() {
         if (text.isEmpty()) return
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, recentText())
+        val shared = ShareText.scrubPaths(recentText(), context.packageName)
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shared)
         context.startActivity(Intent.createChooser(send, "Share output"))
     }
 
     /** Clipboard and share intents have a small size limit, so very long output keeps only its end. */
     private fun recentText() = text.toString().takeLast(100_000)
-
-    private fun drag(header: View, event: MotionEvent): Boolean {
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> header.parent.requestDisallowInterceptTouchEvent(true)
-            MotionEvent.ACTION_MOVE -> {
-                val location = IntArray(2)
-                b.workArea.getLocationOnScreen(location)
-                val height = b.workArea.height
-                if (height > 0) {
-                    val percent = ((location[1] + height - event.rawY) / height * 100).toInt().coerceIn(15, 85)
-                    settings.consolePercent = percent
-                    applyShare(percent)
-                }
-            }
-        }
-        return true
-    }
-
-    private fun applyShare(percent: Int) {
-        weight(b.consolePanel, percent.toFloat())
-        weight(b.editor, (100 - percent).toFloat())
-    }
-
-    private fun weight(view: View, value: Float) {
-        val params = view.layoutParams as LinearLayout.LayoutParams
-        params.weight = value
-        view.layoutParams = params
-    }
-
-    private companion object {
-        const val INPUT_PERCENT = 55
-    }
 }

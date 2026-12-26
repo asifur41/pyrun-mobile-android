@@ -32,10 +32,10 @@ class Source:
 
 
 class RunnerTest(unittest.TestCase):
-    def run_code(self, code, source=None):
+    def run_code(self, code, source=None, args=()):
         sink = Sink()
         with tempfile.TemporaryDirectory() as workdir:
-            rc = runner.run(code, "main.py", workdir, sink, source)
+            rc = runner.run(code, "main.py", workdir, sink, source, args)
         return rc, sink.text(0), sink.text(1)
 
     def test_input_prints_prompt_and_returns_line(self):
@@ -67,6 +67,25 @@ class RunnerTest(unittest.TestCase):
         code = "import sys\nprint(sys.stdin.read(1), sys.stdin.readline().strip())"
         self.assertEqual("x yz\n", self.run_code(code, source)[1])
         self.assertEqual(1, source.reads)
+
+    def test_arguments_follow_the_script_name_in_argv(self):
+        code = "import sys\nprint(sys.argv)"
+        out = self.run_code(code, args=["a b", "", "$HOME;ls", "\u00e9"])[1]
+        self.assertEqual("['main.py', 'a b', '', '$HOME;ls', '\u00e9']\n", out)
+
+    def test_argv_is_only_the_script_name_without_arguments(self):
+        self.assertEqual("['main.py']\n", self.run_code("import sys\nprint(sys.argv)")[1])
+
+    def test_arguments_are_not_input(self):
+        code = "import sys\nprint(input(), sys.argv[1])"
+        self.assertEqual("typed arg\n", self.run_code(code, Source("typed"), ["arg"])[1])
+
+    def test_argparse_reads_the_arguments_and_argv_is_restored(self):
+        before = list(sys.argv)
+        code = ("import argparse\np = argparse.ArgumentParser()\np.add_argument('-n', type=int)\n"
+                "print(p.parse_args().n + 1)")
+        self.assertEqual((0, "42\n", ""), self.run_code(code, args=["-n", "41"]))
+        self.assertEqual(before, sys.argv)
 
     def test_streams_are_restored(self):
         before = (sys.stdout, sys.stdin, os.getcwd())

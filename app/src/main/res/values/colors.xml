@@ -53,5 +53,4 @@
     <color name="mono_tok_comment">#75715E</color>
     <color name="mono_tok_decorator">#A6E22E</color>
     <color name="mono_tok_self">#FD971F</color>
-    <color name="launcher_bg">#1E1F22</color>
 </resources>

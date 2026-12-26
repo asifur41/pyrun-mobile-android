@@ -122,6 +122,10 @@ class WorkspaceTest {
         assertEquals(docs.all, restored.all)
     }
 
+    @Test fun `every sample has a title and a description`() {
+        assertTrue(SampleCatalog.ALL.all { it.title.isNotBlank() && it.description.isNotBlank() })
+    }
+
     @Test fun `every bundled sample installs`() {
         val assets = File("src/main/assets").let { if (it.isDirectory) it else File("app/src/main/assets") }
         fm.ensureStarter()

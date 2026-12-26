@@ -58,13 +58,19 @@ class PythonEngine(private val context: Context) {
     /** Start the worker process early so the first Run tap is fast. */
     fun warmUp() = ensureBound()
 
-    /** @return false if a run is already active. */
-    fun execute(code: String, filename: String, workdir: String, listener: Listener): Boolean {
+    /**
+     * @param args the values the script sees as sys.argv[1:]; sys.argv[0] is [filename].
+     * @return false if a run is already active.
+     */
+    fun execute(
+        code: String, filename: String, workdir: String, listener: Listener, args: List<String> = emptyList()
+    ): Boolean {
         if (active != null) return false
         val req = Bundle().apply {
             putString(Protocol.KEY_CODE, code)
             putString(Protocol.KEY_FILENAME, filename)
             putString(Protocol.KEY_WORKDIR, workdir)
+            putStringArray(Protocol.KEY_ARGS, args.toTypedArray())
         }
         active = Run(nextId++, req, listener)
         ensureBound()

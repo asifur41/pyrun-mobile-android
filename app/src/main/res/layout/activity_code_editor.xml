@@ -30,36 +30,84 @@
     </HorizontalScrollView>
 
     <LinearLayout
+        android:id="@+id/argsRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/pyGutterBg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="4dp"
+        android:visibility="gone">
+        <EditText
+            android:id="@+id/argsText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="monospace"
+            android:hint="@string/args_hint"
+            android:imeOptions="actionDone|flagNoExtractUi"
+            android:importantForAutofill="no"
+            android:inputType="textVisiblePassword|textNoSuggestions"
+            android:maxLength="4000"
+            android:minHeight="48dp"
+            android:textColor="?attr/pyEditorFg"
+            android:textColorHint="?attr/pyGutterFg"
+            android:textSize="14sp" />
+        <TextView android:id="@+id/argsHelp" style="@style/ConsoleAction" android:text="\?"
+            android:contentDescription="@string/args_help_title" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/flipBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/pyGutterBg"
+        android:orientation="horizontal"
+        android:visibility="gone">
+        <TextView android:id="@+id/showCode" style="@style/PaneTab" android:text="@string/code" />
+        <TextView android:id="@+id/showOutput" style="@style/PaneTab" android:text="@string/output" />
+    </LinearLayout>
+
+    <LinearLayout
         android:id="@+id/workArea"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <com.pyrun.mobile.editor.CodeEditorView
-            android:id="@+id/editor"
+        <LinearLayout
+            android:id="@+id/editorPane"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="62"
-            android:importantForAutofill="no" />
+            android:orientation="vertical">
 
-        <include
-            android:id="@+id/findBar"
-            layout="@layout/find_bar"
-            android:visibility="gone" />
+            <com.pyrun.mobile.editor.CodeEditorView
+                android:id="@+id/editor"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:importantForAutofill="no" />
 
-        <HorizontalScrollView
-            android:id="@+id/quickScroll"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="?attr/pyGutterBg"
-            android:scrollbars="none">
-            <LinearLayout
-                android:id="@+id/quickBar"
-                android:layout_width="wrap_content"
+            <include
+                android:id="@+id/findBar"
+                layout="@layout/find_bar"
+                android:visibility="gone" />
+
+            <HorizontalScrollView
+                android:id="@+id/quickScroll"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal" />
-        </HorizontalScrollView>
+                android:background="?attr/pyGutterBg"
+                android:scrollbars="none">
+                <LinearLayout
+                    android:id="@+id/quickBar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+        </LinearLayout>
 
         <LinearLayout
             android:id="@+id/consolePanel"
@@ -81,6 +129,7 @@
                 android:paddingStart="8dp"
                 android:paddingEnd="4dp">
                 <TextView
+                    android:id="@+id/consoleTitle"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"

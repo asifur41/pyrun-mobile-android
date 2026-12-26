@@ -2,7 +2,7 @@ package com.pyrun.mobile.runtime
 
 /** Constants shared by the UI process and the :python worker process. */
 object Protocol {
-    // client -> service. arg1 = runId. data = {KEY_CODE, KEY_FILENAME, KEY_WORKDIR}. replyTo = client messenger.
+    // client -> service. arg1 = runId. data = {KEY_CODE, KEY_FILENAME, KEY_WORKDIR, KEY_ARGS}. replyTo = client messenger.
     const val MSG_RUN = 1
     // service -> client. arg1 = runId, arg2 = worker pid.
     const val MSG_STARTED = 2
@@ -19,6 +19,7 @@ object Protocol {
     const val KEY_FILENAME = "filename"
     const val KEY_WORKDIR = "workdir"
     const val KEY_TEXT = "text"
+    const val KEY_ARGS = "args" // string array: sys.argv[1:]
 
     const val STREAM_STDOUT = 0
     const val STREAM_STDERR = 1

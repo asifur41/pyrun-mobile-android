@@ -6,24 +6,31 @@ import android.os.Handler
 import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
+import android.text.format.Formatter
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.pyrun.mobile.PyRunApp
 import com.pyrun.mobile.R
 import com.pyrun.mobile.databinding.ActivityCodeEditorBinding
+import com.pyrun.mobile.files.AppData
 import com.pyrun.mobile.files.DocRef
 import com.pyrun.mobile.files.FileManager
 import com.pyrun.mobile.files.OpenDocs
 import com.pyrun.mobile.files.ProjectArchive
+import com.pyrun.mobile.files.Sample
 import com.pyrun.mobile.files.SampleCatalog
+import com.pyrun.mobile.runtime.ArgsParser
 import com.pyrun.mobile.runtime.ExecutionResult
 import com.pyrun.mobile.runtime.ExecutionStatus
 import com.pyrun.mobile.runtime.PythonEngine
@@ -32,6 +39,8 @@ import com.pyrun.mobile.runtime.Tracebacks
 import com.pyrun.mobile.ui.ArchiveActions
 import com.pyrun.mobile.ui.ConsoleController
 import com.pyrun.mobile.ui.FindBar
+import com.pyrun.mobile.ui.PaneController
+import com.pyrun.mobile.ui.ShareActions
 import com.pyrun.mobile.ui.SettingsDialog
 import com.pyrun.mobile.ui.TabStrip
 import com.pyrun.mobile.ui.askText
@@ -49,6 +58,8 @@ class CodeEditorActivity : AppCompatActivity() {
     private lateinit var executor: RuntimeExecutor
     private lateinit var palette: SyntaxPalette
     private lateinit var console: ConsoleController
+    private lateinit var panes: PaneController
+    private val share = ShareActions(this)
     private lateinit var findBar: FindBar
     private lateinit var tabs: TabStrip
     private val docs = OpenDocs()
@@ -57,6 +68,7 @@ class CodeEditorActivity : AppCompatActivity() {
     private val ui = Handler(Looper.getMainLooper())
     private var dirty = false
     private var loading = false
+    private var syncingArgs = false
     private var running = false
     private var runItem: MenuItem? = null
     private var undoItem: MenuItem? = null
@@ -89,6 +101,10 @@ class CodeEditorActivity : AppCompatActivity() {
     private val closeFindOnBack = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = findBar.hide()
     }
+    /** In Flip view, Back returns from the output to the code. */
+    private val closeOutputOnBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = showCode()
+    }
 
     private val project get() = app.projects.currentProject
     private val file get() = app.projects.currentFile
@@ -113,13 +129,27 @@ class CodeEditorActivity : AppCompatActivity() {
                 TokenType.SELF to themeColor(R.attr.pyTokSelf)
             )
         )
-        console = ConsoleController(b, app.settings, { app.engine.sendInput(it) }) { updateQuickBarVisibility() }
+        panes = PaneController(b, app.settings) {
+            console.onShown()
+            updateBackToCode()
+            updateQuickBarVisibility()
+        }
+        console = ConsoleController(b, panes, { app.engine.sendInput(it) }) { updateQuickBarVisibility() }
         findBar = FindBar(b.findBar, b.editor) { shown ->
             closeFindOnBack.isEnabled = shown
             updateQuickBarVisibility()
         }
         tabs = TabStrip(b.tabScroll, b.tabs, onSelect = { switchTo(it) }, onClose = { closeTab(it) })
         onBackPressedDispatcher.addCallback(this, closeFindOnBack)
+        onBackPressedDispatcher.addCallback(this, closeOutputOnBack) // added last, so it goes first
+        b.argsText.doAfterTextChanged { text ->
+            b.argsText.error = null
+            if (!syncingArgs) app.settings.setArgs(project, text.toString())
+        }
+        b.argsHelp.setOnClickListener {
+            MaterialAlertDialogBuilder(this).setTitle(R.string.args_help_title).setMessage(R.string.args_help)
+                .setPositiveButton(R.string.close, null).show()
+        }
 
         applySettings()
         b.editor.onCursorChanged = { if (!loading) refreshQuickBar() }
@@ -159,11 +189,14 @@ class CodeEditorActivity : AppCompatActivity() {
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        val codeWasHidden = !panes.isCodeVisible
+        // In Flip view, anything that works on the code brings the code to the front first.
+        if (item.itemId in CODE_ACTIONS) showCode()
         when (item.itemId) {
             R.id.action_run -> toggleRun()
             R.id.action_undo -> b.editor.undo()
             R.id.action_redo -> b.editor.redo()
-            R.id.action_find -> if (findBar.isShown) findBar.hide() else findBar.show()
+            R.id.action_find -> if (findBar.isShown && !codeWasHidden) findBar.hide() else findBar.show()
             R.id.action_save -> if (saveNow()) toast("Saved")
             R.id.action_goto -> promptGoToLine()
             R.id.action_snippet -> promptSnippet()
@@ -185,6 +218,7 @@ class CodeEditorActivity : AppCompatActivity() {
             R.id.action_export_project -> archives.exportProject()
             R.id.action_backup -> archives.backupAll()
             R.id.action_restore -> if (notRunning()) archives.importZip()
+            R.id.action_share -> share.show(file, b.editor.text.toString(), console.content)
             R.id.action_console -> console.show(!console.isShown)
             R.id.action_settings -> showSettings()
             R.id.action_help -> showIntro()
@@ -199,11 +233,36 @@ class CodeEditorActivity : AppCompatActivity() {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_ENTER -> { toggleRun(); return true }
                 KeyEvent.KEYCODE_S -> { if (saveNow()) toast("Saved"); return true }
-                KeyEvent.KEYCODE_F -> { findBar.show(); return true }
-                KeyEvent.KEYCODE_SLASH -> { editLines(EditOps::toggleComment); return true }
+                KeyEvent.KEYCODE_F -> { showCode(); findBar.show(); return true }
+                KeyEvent.KEYCODE_SLASH -> { showCode(); editLines(EditOps::toggleComment); return true }
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /** Flip view's swipe only watches: every touch still reaches the views as before. */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val handled = super.dispatchTouchEvent(event)
+        panes.observeTouch(event)
+        return handled
+    }
+
+    // ---------- panes and arguments ----------
+    private fun showCode() {
+        if (!panes.isCodeVisible) panes.showConsole(false)
+    }
+
+    private fun updateBackToCode() {
+        closeOutputOnBack.isEnabled = panes.isFlip && panes.isConsoleOpen
+    }
+
+    private fun syncArgs() {
+        b.argsRow.visibility = if (app.settings.argsEnabled) View.VISIBLE else View.GONE
+        val saved = app.settings.args(project)
+        if (b.argsText.text.toString() == saved) return
+        syncingArgs = true
+        b.argsText.setText(saved)
+        syncingArgs = false
     }
 
     // ---------- documents ----------
@@ -222,6 +281,7 @@ class CodeEditorActivity : AppCompatActivity() {
             loading = false
             dirty = false
             docs.open(doc)
+            syncArgs()
             renderTabs()
             updateSubtitle()
             refreshQuickBar()
@@ -241,6 +301,7 @@ class CodeEditorActivity : AppCompatActivity() {
 
     /** Saves and leaves the current file, then shows [doc]. Stays put if the save fails. */
     private fun switchTo(doc: DocRef) {
+        showCode()
         if (doc == current) return
         if (!saveIfDirty()) return
         rememberCurrent()
@@ -260,6 +321,7 @@ class CodeEditorActivity : AppCompatActivity() {
             return
         }
         if (!saveIfDirty()) return
+        showCode()
         val next = docs.close(doc)
         app.documentStates.remove(doc)
         if (next != null) loadFile(next.project, next.file) else renderTabs()
@@ -307,6 +369,7 @@ class CodeEditorActivity : AppCompatActivity() {
         dirty = false
         app.documentStates.remove(doc)
         val next = docs.close(doc)?.takeIf { it.project == doc.project }
+        showCode()
         loadFile(doc.project, next?.file ?: app.files.firstFile(doc.project))
     }
 
@@ -341,6 +404,7 @@ class CodeEditorActivity : AppCompatActivity() {
                 rememberCurrent()
                 val renamed = app.files.renameProject(old, it)
                 docs.renameProject(old, renamed)
+                app.settings.renameArgs(old, renamed)
                 app.documentStates.keys.filter { key -> key.project == old }.forEach { key ->
                     app.documentStates.remove(key)?.let { state -> app.documentStates[key.copy(project = renamed)] = state }
                 }
@@ -360,6 +424,8 @@ class CodeEditorActivity : AppCompatActivity() {
             try {
                 ui.removeCallbacks(autoSaveTask)
                 app.files.deleteProject(doomed)
+                app.settings.setArgs(doomed, "")
+                showCode()
                 dirty = false
                 docs.retain { it.project != doomed }
                 app.documentStates.keys.removeAll { it.project == doomed }
@@ -371,15 +437,61 @@ class CodeEditorActivity : AppCompatActivity() {
     }
 
     private fun promptSamples() {
-        pick(getString(R.string.samples), SampleCatalog.ALL.map { it.title }) { i ->
-            try {
-                if (!saveIfDirty()) return@pick
-                val doc = SampleCatalog.install(SampleCatalog.ALL[i], app.files, project) { path ->
-                    assets.open(path).bufferedReader().use { it.readText() }
-                }
-                switchTo(doc)
-            } catch (e: IOException) { toast(e.message ?: "Cannot open sample") }
+        val builder = MaterialAlertDialogBuilder(this).setTitle(R.string.samples)
+        // Two lines per sample: its title and what it shows.
+        val adapter = object : ArrayAdapter<Sample>(
+            builder.context, android.R.layout.simple_list_item_2, android.R.id.text1, SampleCatalog.ALL
+        ) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val row = super.getView(position, convertView, parent)
+                row.findViewById<TextView>(android.R.id.text1).text = SampleCatalog.ALL[position].title
+                row.findViewById<TextView>(android.R.id.text2).text = SampleCatalog.ALL[position].description
+                return row
+            }
         }
+        builder.setAdapter(adapter) { _, i -> openSample(SampleCatalog.ALL[i]) }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun openSample(sample: Sample) {
+        try {
+            if (!saveIfDirty()) return
+            val doc = SampleCatalog.install(sample, app.files, project) { path ->
+                assets.open(path).bufferedReader().use { it.readText() }
+            }
+            switchTo(doc)
+        } catch (e: IOException) { toast(e.message ?: "Cannot open sample") }
+    }
+
+    // ---------- temporary files and all data ----------
+    private fun clearTemporary() {
+        if (!notRunning()) return
+        val freed = AppData.clearTemporary(cacheDir)
+        toast("Cleared ${Formatter.formatShortFileSize(this, freed)} of temporary files")
+    }
+
+    /** Two separate steps, the second one typed, so a stray tap can never erase anything. */
+    private fun confirmDeleteAll() {
+        if (!notRunning()) return
+        confirm("Delete all data?", getString(R.string.delete_all_message), "Continue") {
+            askText("Type DELETE to erase everything", "DELETE", ok = "Erase") { typed ->
+                if (typed.trim() == "DELETE") deleteAllData() else toast("Nothing was deleted")
+            }
+        }
+    }
+
+    private fun deleteAllData() {
+        if (!notRunning()) return
+        ui.removeCallbacksAndMessages(null)
+        dirty = false
+        // Otherwise Android would put the old editor text back after recreate(), and it would be saved again.
+        b.root.isSaveFromParentEnabled = false
+        app.documentStates.clear()
+        val complete = AppData.deleteAll(filesDir, cacheDir)
+        app.settings.reset()
+        app.files.ensureStarter()
+        toast(if (complete) "All data deleted" else "Some files could not be deleted")
+        recreate()
     }
 
     private fun afterImport(result: ProjectArchive.ImportResult) {
@@ -444,6 +556,18 @@ class CodeEditorActivity : AppCompatActivity() {
     // ---------- run ----------
     private fun toggleRun() {
         if (running) { app.engine.stop(); return }
+        var args = emptyList<String>()
+        if (app.settings.argsEnabled) {
+            when (val parsed = ArgsParser.parse(b.argsText.text.toString())) {
+                is ArgsParser.Result.Ok -> args = parsed.args
+                is ArgsParser.Result.Error -> {
+                    b.argsText.requestFocus()
+                    b.argsText.error = parsed.message
+                    toast(parsed.message)
+                    return
+                }
+            }
+        }
         saveNow()
         findBar.hide()
         console.clear()
@@ -451,7 +575,7 @@ class CodeEditorActivity : AppCompatActivity() {
         errorTail.setLength(0)
         runProject = project
         setRunning(true)
-        val started = executor.run(project, file, b.editor.text.toString(), listener)
+        val started = executor.run(project, file, b.editor.text.toString(), listener, args)
         if (!started) setRunning(false)
     }
 
@@ -496,7 +620,7 @@ class CodeEditorActivity : AppCompatActivity() {
         console.showErrorJump("Go to ${where.file}, line ${where.line} →") {
             val doc = DocRef(runProject, where.file)
             if (!exists(doc)) return@showErrorJump
-            switchTo(doc)
+            switchTo(doc) // also brings the code to the front in Flip view
             if (current == doc) b.editor.goToLine(where.line, mark = true)
         }
     }
@@ -534,21 +658,31 @@ class CodeEditorActivity : AppCompatActivity() {
         b.editor.wordWrap = s.wordWrap
         b.editor.autoIndent = s.autoIndent
         b.editor.autoPair = s.autoPair
+        panes.apply()
+        syncArgs()
+        updateBackToCode()
     }
 
     private fun showSettings() = SettingsDialog.show(
         this, app.settings,
-        onChanged = {
-            applySettings()
-            refreshQuickBar()
-        },
-        onTheme = { theme ->
-            if (notRunning() && saveIfDirty()) {
-                rememberCurrent()
-                app.settings.theme = theme
-                recreate()
-            }
-        }
+        SettingsDialog.Actions(
+            onChanged = {
+                applySettings()
+                refreshQuickBar()
+            },
+            onTheme = { theme ->
+                if (notRunning() && saveIfDirty()) {
+                    rememberCurrent()
+                    app.settings.theme = theme
+                    recreate()
+                }
+            },
+            onBackup = { archives.backupAll() },
+            onImport = { if (notRunning()) archives.importZip() },
+            onClearTemporary = { clearTemporary() },
+            onDeleteAll = { confirmDeleteAll() },
+            onTour = { showIntro() }
+        )
     )
 
     private fun showIntro() {
@@ -581,9 +715,12 @@ class CodeEditorActivity : AppCompatActivity() {
 
     /** Hidden while the input row or find bar need the space, or when it has nothing to show. */
     private fun updateQuickBarVisibility() {
-        val needed = b.quickBar.childCount > 0 && !console.isTakingInput &&
+        // In Flip view the code pane is separate from the input row, so the two do not compete.
+        val inputInTheWay = console.isTakingInput && !(panes.isFlip && panes.isCodeVisible)
+        val needed = b.quickBar.childCount > 0 && !inputInTheWay &&
             b.findBar.root.visibility != View.VISIBLE
         b.quickScroll.visibility = if (needed) View.VISIBLE else View.GONE
+        panes.refresh()
     }
 
     private fun tapSymbol(label: String) {
@@ -630,5 +767,9 @@ class CodeEditorActivity : AppCompatActivity() {
     private companion object {
         const val AUTO_SAVE_DELAY_MS = 1500L
         const val ERROR_TAIL_CHARS = 8000
+        val CODE_ACTIONS = setOf(
+            R.id.action_undo, R.id.action_redo, R.id.action_find, R.id.action_goto, R.id.action_snippet,
+            R.id.action_comment, R.id.action_indent, R.id.action_dedent, R.id.action_format, R.id.action_select_all
+        )
     }
 }

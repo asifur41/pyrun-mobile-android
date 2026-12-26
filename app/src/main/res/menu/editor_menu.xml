@@ -44,6 +44,7 @@
             <item android:id="@+id/action_restore" android:title="@string/import_zip" />
         </menu>
     </item>
+    <item android:id="@+id/action_share" android:title="@string/share_menu" app:showAsAction="never" />
     <item android:id="@+id/action_console" android:title="@string/toggle_console" app:showAsAction="never" />
     <item android:id="@+id/action_settings" android:title="@string/settings" app:showAsAction="never" />
     <item android:id="@+id/action_help" android:title="@string/help" app:showAsAction="never" />

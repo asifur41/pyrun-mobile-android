@@ -1,8 +1,9 @@
 """Executes user code inside the :python worker process.
 
-Called from Kotlin: Python.getInstance().getModule("runner").callAttr("run", code, filename, workdir, sink, source)
+Called from Kotlin: Python.getInstance().getModule("runner").callAttr("run", code, filename, workdir, sink, source, args)
 `sink` is a com.pyrun.mobile.runtime.OutputSink Java object (sink.write(stream, text)).
 `source` is a com.pyrun.mobile.runtime.InputChannel (source.readLine() -> str, or None at end of input).
+`args` is a list (or Java String array) of the user's program arguments; the script sees them as sys.argv[1:].
 Returns an int exit code (0 = success).
 """
 import builtins
@@ -94,7 +95,7 @@ def _purge_user_modules(workdir):
             sys.modules.pop(name, None)
 
 
-def run(code, filename, workdir, sink, source=None):
+def run(code, filename, workdir, sink, source=None, args=()):
     old = (sys.stdout, sys.stderr, sys.stdin, sys.argv, list(sys.path), os.getcwd())
     old_dont_write = sys.dont_write_bytecode
     # The .pyc cache trusts mtime+size at 1 s granularity, so editing "1" -> "2" and re-running within a second
@@ -103,7 +104,7 @@ def run(code, filename, workdir, sink, source=None):
     sys.stdout = _Stream(sink, STDOUT)
     sys.stderr = _Stream(sink, STDERR)
     sys.stdin = _InputStdin(source)
-    sys.argv = [filename]
+    sys.argv = [filename] + [str(a) for a in args]
     try:
         os.chdir(workdir)
         if workdir not in sys.path:
