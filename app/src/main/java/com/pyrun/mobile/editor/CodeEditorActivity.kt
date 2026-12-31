@@ -1,5 +1,6 @@
 package com.pyrun.mobile.editor
 
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Typeface
 import android.net.Uri
@@ -9,6 +10,7 @@ import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
 import android.text.format.Formatter
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
@@ -20,6 +22,8 @@ import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.PopupMenu
+import androidx.core.view.MenuItemCompat
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.pyrun.mobile.PyRunApp
@@ -38,10 +42,13 @@ import com.pyrun.mobile.runtime.ExecutionStatus
 import com.pyrun.mobile.runtime.PythonEngine
 import com.pyrun.mobile.runtime.RuntimeExecutor
 import com.pyrun.mobile.runtime.Tracebacks
+import com.pyrun.mobile.support.Links
+import com.pyrun.mobile.support.Support
 import com.pyrun.mobile.ui.ArchiveActions
 import com.pyrun.mobile.ui.ConsoleController
 import com.pyrun.mobile.ui.FindBar
 import com.pyrun.mobile.ui.PaneController
+import com.pyrun.mobile.ui.PaneMath
 import com.pyrun.mobile.ui.ShareActions
 import com.pyrun.mobile.ui.SettingsScreen
 import com.pyrun.mobile.ui.SymbolBar
@@ -81,12 +88,16 @@ class CodeEditorActivity : AppCompatActivity() {
     private var runItem: MenuItem? = null
     private var undoItem: MenuItem? = null
     private var redoItem: MenuItem? = null
+    private var restartItem: MenuItem? = null
+    /** Set while "Delete all data" rebuilds the screen, so nothing of the old document is kept. */
+    private var wiping = false
 
     /** Where the current run started, and the end of its error output, for the "go to line" shortcut. */
     private var runProject = ""
     private val errorTail = StringBuilder()
 
     private val highlightTask = Runnable { highlight() }
+    private val restartTask = Runnable { toggleRun() }
     private val autoSaveTask = Runnable {
         autoSavePending = false
         saveIfDirty()
@@ -123,6 +134,13 @@ class CodeEditorActivity : AppCompatActivity() {
         b = ActivityCodeEditorBinding.inflate(layoutInflater)
         setContentView(b.root)
         setSupportActionBar(b.toolbar)
+        b.toolbar.setNavigationIcon(R.drawable.ic_menu)
+        b.toolbar.setNavigationIconTint(themeColor(R.attr.pyEditorFg))
+        b.toolbar.setNavigationContentDescription(R.string.main_menu)
+        b.toolbar.setNavigationOnClickListener { showMainMenu() }
+        // Android would otherwise save and put back the editor text after a theme change, which flashed the old
+        // colours and marked an unchanged file as not saved. The text is always loaded from the file instead.
+        b.editor.isSaveEnabled = false
         executor = RuntimeExecutor(app.engine, app.files)
         // A run left over from a destroyed screen has nowhere to show its output or ask for input.
         if (app.engine.isRunning) app.engine.stop()
@@ -195,6 +213,9 @@ class CodeEditorActivity : AppCompatActivity() {
         docs.restore(app.settings.openTabs)
         docs.retain { exists(it) }
         loadFile(project, file)
+        savedInstanceState?.takeIf { it.getString(KEY_DOCUMENT) == current.toString() }?.let {
+            b.editor.setSelection(it.getInt(KEY_CURSOR).coerceIn(0, b.editor.length()))
+        }
         val reopenAt = app.reopenSettingsAt
         app.reopenSettingsAt = null
         if (reopenAt != null) showSettings(reopenAt)
@@ -212,6 +233,7 @@ class CodeEditorActivity : AppCompatActivity() {
         runItem = menu.findItem(R.id.action_run)
         undoItem = menu.findItem(R.id.action_undo)
         redoItem = menu.findItem(R.id.action_redo)
+        restartItem = menu.findItem(R.id.action_restart)
         applyRunIcon()
         updateHistoryItems()
         return true
@@ -223,6 +245,7 @@ class CodeEditorActivity : AppCompatActivity() {
         if (item.itemId in CODE_ACTIONS) showCode()
         when (item.itemId) {
             R.id.action_run -> toggleRun()
+            R.id.action_restart -> restartRun()
             R.id.action_undo -> b.editor.undo()
             R.id.action_redo -> b.editor.redo()
             R.id.action_find -> if (findBar.isShown && !codeWasHidden) findBar.hide() else findBar.show()
@@ -235,18 +258,18 @@ class CodeEditorActivity : AppCompatActivity() {
             R.id.action_format -> formatCode()
             R.id.action_select_all -> { b.editor.requestFocus(); b.editor.selectAll() }
             R.id.action_new -> promptNewFile()
+            R.id.action_new_project -> promptNewProject()
+            R.id.action_save_as -> promptSaveAs()
             R.id.action_open -> promptOpenFile()
             R.id.action_rename -> promptRenameFile()
             R.id.action_delete -> confirmDelete()
             R.id.action_import -> importLauncher.launch(arrayOf("text/*", "application/octet-stream"))
             R.id.action_export -> exportLauncher.launch(file)
-            R.id.action_projects -> promptProjects()
             R.id.action_samples -> promptSamples()
-            R.id.action_rename_project -> promptRenameProject()
-            R.id.action_delete_project -> confirmDeleteProject()
-            R.id.action_export_project -> archives.exportProject()
-            R.id.action_backup -> archives.backupAll()
-            R.id.action_restore -> if (notRunning()) archives.importZip()
+            R.id.action_manage_project -> promptManageProject()
+            R.id.action_report_bug -> Support.reportBug(this, app.settings)
+            R.id.action_donate -> Support.open(this, Links.DONATE)
+            R.id.action_about -> showAbout()
             R.id.action_share -> share.show(file, b.editor.text.toString(), console.content)
             R.id.action_console -> console.show(!console.isShown)
             R.id.action_settings -> showSettings()
@@ -254,6 +277,28 @@ class CodeEditorActivity : AppCompatActivity() {
             else -> return super.onOptionsItemSelected(item)
         }
         return true
+    }
+
+    /** The list behind the button at the top left: files, projects and the app itself. */
+    private fun showMainMenu() {
+        PopupMenu(this, b.toolbar, Gravity.START).apply {
+            inflate(R.menu.main_menu)
+            menu.findItem(R.id.action_donate).isVisible = Links.DONATE.isNotBlank()
+            setForceShowIcon(true)
+            setOnMenuItemClickListener { onOptionsItemSelected(it) }
+            show()
+        }
+    }
+
+    private fun showAbout() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("${getString(R.string.app_name)} ${Support.versionName(this)}")
+            .setMessage(
+                getString(R.string.about_text, Links.DEVELOPER_NAME, Links.DEVELOPER_COUNTRY, Links.DEVELOPER_EMAIL)
+            )
+            .setPositiveButton(R.string.close, null)
+            .setNeutralButton(R.string.website) { _, _ -> Support.open(this, Links.DEVELOPER_WEBSITE) }
+            .show()
     }
 
     /** Shortcuts for hardware keyboards. Undo and redo are handled by the editor itself. */
@@ -398,7 +443,18 @@ class CodeEditorActivity : AppCompatActivity() {
 
     private fun promptOpenFile() {
         val names = app.files.listFiles(project)
-        pick("Open file in $project", names) { switchTo(DocRef(project, names[it])) }
+        pick("Open file in $project", names + "Open another project…") {
+            if (it < names.size) switchTo(DocRef(project, names[it])) else promptProjects()
+        }
+    }
+
+    /** A copy of the file on screen under a new name, which then becomes the file on screen. */
+    private fun promptSaveAs() = askText("Save as", "file_name", file.removeSuffix(FileManager.EXT) + "_copy", ok = "Save") {
+        try {
+            if (!saveIfDirty()) return@askText
+            val name = app.files.createFile(project, it, b.editor.text.toString())
+            switchTo(DocRef(project, name))
+        } catch (e: Exception) { toast(e.message ?: "Cannot save") }
     }
 
     private fun promptRenameFile() = askText("Rename file", "file_name", file.removeSuffix(FileManager.EXT), ok = "Rename") {
@@ -428,17 +484,28 @@ class CodeEditorActivity : AppCompatActivity() {
     private fun promptProjects() {
         val names = app.files.listProjects()
         pick("Projects", names + "+ New project…") { i ->
-            if (i < names.size) {
-                switchTo(DocRef(names[i], app.files.firstFile(names[i])))
-            } else {
-                askText("New project", "project_name", ok = "Create") {
-                    try {
-                        val p = app.files.createProject(it)
-                        switchTo(DocRef(p, app.files.firstFile(p)))
-                    } catch (e: Exception) { toast(e.message ?: "Cannot create project") }
-                }
-            }
+            if (i < names.size) switchTo(DocRef(names[i], app.files.firstFile(names[i])))
+            else promptNewProject()
         }
+    }
+
+    private fun promptNewProject() = askText("New project", "project_name", ok = "Create") {
+        try {
+            val p = app.files.createProject(it)
+            switchTo(DocRef(p, app.files.firstFile(p)))
+        } catch (e: Exception) { toast(e.message ?: "Cannot create project") }
+    }
+
+    private fun promptManageProject() {
+        val choices = listOf<Pair<String, () -> Unit>>(
+            "Switch project…" to { promptProjects() },
+            "Rename project…" to { promptRenameProject() },
+            "Delete project…" to { confirmDeleteProject() },
+            "Export project as ZIP…" to { archives.exportProject() },
+            "Back up all projects…" to { archives.backupAll() },
+            "Import or restore ZIP…" to { if (notRunning()) archives.importZip() }
+        )
+        pick("Project: $project", choices.map { it.first }) { choices[it].second() }
     }
 
     private fun notRunning(): Boolean {
@@ -536,6 +603,7 @@ class CodeEditorActivity : AppCompatActivity() {
         ui.removeCallbacksAndMessages(null)
         autoSavePending = false
         dirty = false
+        wiping = true
         // Otherwise Android would put the old editor text back after recreate(), and it would be saved again.
         b.root.isSaveFromParentEnabled = false
         app.documentStates.clear()
@@ -607,6 +675,7 @@ class CodeEditorActivity : AppCompatActivity() {
 
     // ---------- run ----------
     private fun toggleRun() {
+        ui.removeCallbacks(restartTask)
         if (running) { app.engine.stop(); return }
         var args = emptyList<String>()
         if (app.settings.argsEnabled) {
@@ -631,6 +700,14 @@ class CodeEditorActivity : AppCompatActivity() {
         setRunning(true)
         val started = executor.run(project, file, b.editor.text.toString(), listener, args)
         if (!started) setRunning(false)
+    }
+
+    /** Stops the script and starts the file on screen again, once the old Python process has had time to go. */
+    private fun restartRun() {
+        if (!running) return
+        ui.removeCallbacks(restartTask)
+        app.engine.stop()
+        ui.postDelayed(restartTask, RESTART_DELAY_MS)
     }
 
     private val listener = object : PythonEngine.Listener {
@@ -691,8 +768,13 @@ class CodeEditorActivity : AppCompatActivity() {
 
     private fun setRunning(r: Boolean) { running = r; applyRunIcon() }
     private fun applyRunIcon() {
-        runItem?.setIcon(if (running) R.drawable.ic_stop else R.drawable.ic_play)
-        runItem?.setTitle(if (running) R.string.stop else R.string.run)
+        restartItem?.isVisible = running
+        val item = runItem ?: return
+        item.setIcon(if (running) R.drawable.ic_stop else R.drawable.ic_play)
+        item.setTitle(if (running) R.string.stop else R.string.run)
+        // Red for Stop, so that a script that is still running is easy to notice.
+        val color = themeColor(if (running) R.attr.pyError else R.attr.pyAccent)
+        MenuItemCompat.setIconTintList(item, ColorStateList.valueOf(color))
     }
 
     private fun updateHistoryItems() {
@@ -744,7 +826,7 @@ class CodeEditorActivity : AppCompatActivity() {
         this, app.settings,
         SettingsScreen.Actions(
             onChanged = { onSettingsChanged() },
-            canChangeLook = { notRunning() && saveIfDirty() },
+            requestLookChange = { proceed, refused -> requestLookChange(proceed, refused) },
             onLookChanged = { scroll ->
                 rememberCurrent()
                 app.reopenSettingsAt = scroll
@@ -757,6 +839,18 @@ class CodeEditorActivity : AppCompatActivity() {
             onTutorial = { showTutorial(firstRun = false) }
         )
     ).show(scrollTo)
+
+    /** Changing colours rebuilds the screen, which ends a running script: ask first. */
+    private fun requestLookChange(proceed: () -> Unit, refused: () -> Unit) {
+        val apply = { if (saveIfDirty()) proceed() else refused() }
+        if (!running) { apply(); return }
+        MaterialAlertDialogBuilder(this).setTitle(R.string.stop_script_title)
+            .setMessage(R.string.stop_script_for_colours)
+            .setPositiveButton(R.string.stop_and_apply) { _, _ -> app.engine.stop(); apply() }
+            .setNegativeButton("Cancel") { _, _ -> refused() }
+            .setOnCancelListener { refused() }
+            .show()
+    }
 
     private fun showTutorial(firstRun: Boolean) = Tutorial(
         this, app.settings.themeStyle,
@@ -781,9 +875,9 @@ class CodeEditorActivity : AppCompatActivity() {
         updateQuickBarVisibility()
     }
 
-    /** True when the screen is too low for every bar: landscape, or a small phone with the keyboard up. */
+    /** True when the screen is too low for every bar: landscape, or a very small phone with the keyboard up. */
     private val cramped: Boolean
-        get() = b.root.height > 0 && b.root.height < CRAMPED_HEIGHT_DP * resources.displayMetrics.density
+        get() = PaneMath.isCramped(b.root.height / resources.displayMetrics.density)
 
     private fun renderSymbols() = symbolBar.render(
         SymbolOrder.parse(app.settings.symbolCounts), app.settings.smartSymbols, codeFace, oneRow = cramped
@@ -862,6 +956,15 @@ class CodeEditorActivity : AppCompatActivity() {
     // ---------- lifecycle ----------
     override fun onPause() { super.onPause(); saveIfDirty() }
 
+    /** Keeps the cursor and undo history across a rebuild of the screen; the text itself is in the file. */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (wiping) return
+        rememberCurrent()
+        outState.putString(KEY_DOCUMENT, current.toString())
+        outState.putInt(KEY_CURSOR, b.editor.selectionStart)
+    }
+
     /** Coming back to the app is a calm moment to put the most used symbols first. */
     override fun onResume() { super.onResume(); renderSymbols() }
 
@@ -872,7 +975,9 @@ class CodeEditorActivity : AppCompatActivity() {
     }
 
     private companion object {
-        const val CRAMPED_HEIGHT_DP = 420
+        const val KEY_DOCUMENT = "document"
+        const val KEY_CURSOR = "cursor"
+        const val RESTART_DELAY_MS = 500L
         const val ERROR_TAIL_CHARS = 8000
         val CODE_ACTIONS = setOf(
             R.id.action_undo, R.id.action_redo, R.id.action_find, R.id.action_goto, R.id.action_snippet,

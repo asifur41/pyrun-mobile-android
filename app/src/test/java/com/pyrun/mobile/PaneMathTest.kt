@@ -26,6 +26,14 @@ class PaneMathTest {
         assertEquals(38, PaneMath.consolePercent(38, 0, 200, 200))
     }
 
+    @Test fun `an upright phone with the keyboard open keeps both symbol rows`() {
+        assertFalse(PaneMath.isCramped(415f)) // 360 x 800 dp with the keyboard up
+        assertFalse(PaneMath.isCramped(720f))
+        assertTrue(PaneMath.isCramped(312f)) // landscape
+        assertTrue(PaneMath.isCramped(136f)) // landscape with the keyboard up
+        assertFalse(PaneMath.isCramped(0f)) // not laid out yet
+    }
+
     private fun swipe(dx: Float, dy: Float = 0f, ms: Long = 150, left: Boolean = false, right: Boolean = false) =
         PaneMath.swipe(dx, dy, ms, 100f, left, right)
 

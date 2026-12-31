@@ -5,6 +5,15 @@ object PaneMath {
     const val MIN_PERCENT = 15
     const val MAX_PERCENT = 85
 
+    /**
+     * Below this height there is only room for one row of symbol buttons and no status line. A phone held upright
+     * with the keyboard open is normally above it (about 415 dp on a 360 x 800 dp screen); landscape is below.
+     */
+    const val CRAMPED_BELOW_DP = 340f
+
+    /** A height of 0 means the screen has not been laid out yet. */
+    fun isCramped(heightDp: Float): Boolean = heightDp > 0 && heightDp < CRAMPED_BELOW_DP
+
     /** A horizontal swipe must be quicker than a long press, so it never starts a text selection. */
     const val MAX_SWIPE_MS = 350L
 

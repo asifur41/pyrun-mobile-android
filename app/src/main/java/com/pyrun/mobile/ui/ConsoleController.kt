@@ -57,6 +57,14 @@ class ConsoleController(
     /** Scrolls to the newest output if some arrived while the console was not on screen. */
     fun onShown() {
         if (panes.takeUnseenOutput()) scrollToEnd()
+        // Coming to the output while a script waits: the keyboard is ready for the answer.
+        if (panes.isFlip && panes.isConsoleOpen && isTakingInput) focusInput()
+    }
+
+    private fun focusInput() {
+        b.inputText.requestFocus()
+        // Posted: in Flip view the console may only just have become visible.
+        b.inputText.post { keyboard().showSoftInput(b.inputText, InputMethodManager.SHOW_IMPLICIT) }
     }
 
     fun clear() {
@@ -89,9 +97,7 @@ class ConsoleController(
         setSendEnabled(true)
         panes.takingInput = true
         panes.showConsole(true, keepKeyboard = true)
-        b.inputText.requestFocus()
-        // Posted: in Flip view the console may only just have become visible.
-        b.inputText.post { keyboard().showSoftInput(b.inputText, InputMethodManager.SHOW_IMPLICIT) }
+        focusInput()
         scrollToEnd()
     }
 

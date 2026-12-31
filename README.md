@@ -18,7 +18,9 @@ An offline Python editor and runner for Android 8.0+. Write Python, tap ▶, see
 **View and share**
 - *Split view* (the default): code and output together; drag the console title to resize
 - *Flip view*: one at a time; swipe sideways or use the **Code / Output** bar (Back returns to the code)
-- *⋮ → Share…*: the current file as text or a PNG picture, with or without the latest output
+- *☰ → Share code…*: the current file as text or a PNG picture, with or without the latest output
+- A *☰* menu for files, projects and the app; the *⋮* menu holds the editing tools
+- *Stop* and *Restart* buttons while a script runs
 
 **Edit**
 - Syntax highlighting, current-line highlight, line numbers, word wrap, pinch zoom, four code fonts

@@ -62,7 +62,8 @@ class PaneController(
         val switching = isFlip && show != isConsoleOpen
         isConsoleOpen = show
         // The keyboard belongs to the pane being left.
-        if (switching && !keepKeyboard) {
+        // While a script waits for input the keyboard stays with the output: the input box takes it over.
+        if (switching && !keepKeyboard && !(show && takingInput)) {
             (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
                 .hideSoftInputFromWindow(b.root.windowToken, 0)
         }

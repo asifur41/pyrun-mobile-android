@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.4.0
+
+### Added
+- A *☰* menu at the top left with files, projects, sample programs, settings, bug report and About
+- *Save as*, to copy the current file under a new name
+- A *Restart* button while a script runs; *Stop* is now red
+
+### Changed
+- The *⋮* menu lists the editing tools directly, without sub-menus
+- Two rows of symbol buttons now stay when the keyboard is open (one row only on very low screens)
+- Colours can be changed while a script is running: PyRun asks, stops it and applies them
+- Opening *Output* while a script waits for input puts the keyboard in the input box
+
+### Fixed
+- After a theme change the editor could flash the old colours and show the file as not saved
+
 ## 1.3.0
 
 ### Added

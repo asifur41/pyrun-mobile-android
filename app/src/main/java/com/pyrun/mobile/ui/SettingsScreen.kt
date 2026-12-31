@@ -35,8 +35,8 @@ class SettingsScreen(
     /** Things the screen asks the editor to do. */
     class Actions(
         val onChanged: () -> Unit,
-        /** False if colours cannot change right now (a script is running, or saving failed). */
-        val canChangeLook: () -> Boolean,
+        /** Calls the first function once colours may change, or the second if they are not going to. */
+        val requestLookChange: (proceed: () -> Unit, refused: () -> Unit) -> Unit,
         /** Rebuild the editor with the new colours and come back here, scrolled to the given position. */
         val onLookChanged: (Int) -> Unit,
         val onBackup: () -> Unit,
@@ -251,14 +251,15 @@ class SettingsScreen(
 
     /** Colours are fixed when a screen is created, so the editor is rebuilt and this screen reopened. */
     private fun changeLook(apply: () -> Unit) {
-        if (!actions.canChangeLook()) {
-            redraw() // puts the switch back where it was
-            return
-        }
-        apply()
-        val position = b.settingsScroll.scrollY
-        dialog.dismiss()
-        actions.onLookChanged(position)
+        actions.requestLookChange(
+            {
+                apply()
+                val position = b.settingsScroll.scrollY
+                dialog.dismiss()
+                actions.onLookChanged(position)
+            },
+            { redraw() } // puts the switch back where it was
+        )
     }
 
     private fun pick(title: String, items: List<String>, selected: Int, onPick: (Int) -> Unit) {
