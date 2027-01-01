@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.1
+
+### Fixed
+- Changing the theme or the Monokai colours no longer jumps to the editor and back: *Settings* stays on screen
+
 ## 1.5.0
 
 ### Changed

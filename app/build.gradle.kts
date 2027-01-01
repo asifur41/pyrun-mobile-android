@@ -12,8 +12,8 @@ android {
         applicationId = "com.pyrun.mobile"
         minSdk = 26
         targetSdk = 34
-        versionCode = 6
-        versionName = "1.5.0"
+        versionCode = 7
+        versionName = "1.5.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // The app is written in English only: this drops the other languages the AndroidX libraries bring along.

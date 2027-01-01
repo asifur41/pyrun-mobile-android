@@ -1,26 +1,21 @@
 package com.pyrun.mobile.ui
 
-import android.app.Activity
-import android.app.Dialog
 import android.content.Context
-import android.graphics.Color
-import android.graphics.PixelFormat
 import android.graphics.Typeface
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.Window
-import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
+import android.view.inputmethod.InputMethodManager
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.core.view.OneShotPreDrawListener
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -33,9 +28,14 @@ import com.pyrun.mobile.support.Links
 import com.pyrun.mobile.support.Support
 import com.pyrun.mobile.utils.themeColor
 
-/** Full-screen settings: folding sections, then the developer and support rows. Changes apply at once. */
+/**
+ * Full-screen settings: folding sections, then the developer and support rows. Changes apply at once.
+ *
+ * The page is a view inside the editor's window, not a dialog. A change of colours rebuilds the activity, and
+ * only a view that is part of the activity is there in the very first frame of the new one.
+ */
 class SettingsScreen(
-    private val activity: Activity,
+    private val activity: ComponentActivity,
     private val settings: EditorSettings,
     private val actions: Actions
 ) {
@@ -44,7 +44,7 @@ class SettingsScreen(
         val onChanged: () -> Unit,
         /** Calls the first function once colours may change, or the second if they are not going to. */
         val requestLookChange: (proceed: () -> Unit, refused: () -> Unit) -> Unit,
-        /** Rebuild the editor with the new colours and come back here, scrolled to the given position. */
+        /** Rebuild the activity with the new colours and show this page again, scrolled to the given position. */
         val onLookChanged: (Int) -> Unit,
         val onBackup: () -> Unit,
         val onImport: () -> Unit,
@@ -53,51 +53,57 @@ class SettingsScreen(
         val onTutorial: () -> Unit
     )
 
-    /** The activity's theme, so the dialog is full screen and in the chosen colours. */
-    private val dialog = Dialog(activity, settings.themeStyle)
-    private val context: Context = dialog.context
-    private val b = DialogSettingsBinding.inflate(dialog.layoutInflater)
-    private val density = context.resources.displayMetrics.density
+    private val context: Context = activity
+    private val host: ViewGroup = activity.findViewById(android.R.id.content)
     /** The editor's whole screen, which slides out to the left as this one comes in. */
-    private val behind: View = activity.findViewById(android.R.id.content)
+    private val behind = host.getChildAt(0) as ViewGroup
+    private val behindFocus = behind.descendantFocusability
+    private val b = DialogSettingsBinding.inflate(activity.layoutInflater, host, false)
+    private val density = context.resources.displayMetrics.density
+    private val closeOnBack = object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() = close()
+    }
     private val screenWidth get() = context.resources.displayMetrics.widthPixels.toFloat()
     private var closing = false
 
     /** [animate] is false when the screen is only coming back after a change of colours. */
     fun show(scrollTo: Int = 0, animate: Boolean = true) {
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.setContentView(b.root)
         b.settingsBack.setColorFilter(context.themeColor(R.attr.pyEditorFg))
         b.settingsBack.setOnClickListener { close() }
         render()
-        // The window itself stays see-through and still: the page and the editor under it are moved together.
-        dialog.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setFormat(PixelFormat.TRANSLUCENT)
-            clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            setWindowAnimations(R.style.Animation_PyRun_None)
-        }
-        dialog.setOnKeyListener { _, key, event ->
-            if (key != KeyEvent.KEYCODE_BACK) return@setOnKeyListener false
-            if (event.action == KeyEvent.ACTION_UP) close()
-            true
-        }
-        dialog.setOnDismissListener {
-            behind.animate().cancel()
-            behind.translationX = 0f
-        }
+        // The editor stays underneath: it must not get taps, the keyboard or a screen reader while covered.
+        b.root.isClickable = true
+        b.root.isFocusableInTouchMode = true
+        b.root.isSaveFromParentEnabled = false
+        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+            .hideSoftInputFromWindow(host.windowToken, 0)
+        behind.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        behind.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         if (animate) b.root.translationX = screenWidth
-        dialog.show()
+        host.addView(b.root, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        b.root.requestFocus()
+        // Added after the editor's own Back handlers, so this one goes first.
+        activity.onBackPressedDispatcher.addCallback(closeOnBack)
         if (animate) OneShotPreDrawListener.add(b.root) { b.root.post { move(page = 0f, under = -screenWidth) } }
-        dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        if (scrollTo > 0) b.settingsScroll.post { b.settingsScroll.scrollTo(0, scrollTo) }
+        // Before the first frame is drawn, so the page does not jump after a change of colours.
+        if (scrollTo > 0) OneShotPreDrawListener.add(b.root) { b.settingsScroll.scrollTo(0, scrollTo) }
     }
 
     private fun close() {
         if (closing) return
         closing = true
         behind.translationX = -screenWidth
-        move(page = screenWidth, under = 0f) { dialog.dismiss() }
+        move(page = screenWidth, under = 0f) { remove() }
+    }
+
+    private fun remove() {
+        closeOnBack.remove()
+        b.root.animate().cancel()
+        behind.animate().cancel()
+        behind.translationX = 0f
+        behind.descendantFocusability = behindFocus
+        behind.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        host.removeView(b.root)
     }
 
     private fun move(page: Float, under: Float, end: () -> Unit = {}) {
@@ -289,18 +295,19 @@ class SettingsScreen(
     }
 
     private fun leave(action: () -> Unit) {
-        dialog.dismiss()
+        remove()
         action()
     }
 
-    /** Colours are fixed when a screen is created, so the editor is rebuilt and this screen reopened. */
+    /**
+     * Colours are fixed when a screen is created, so the activity is rebuilt and this page shown again. The page
+     * is left in place meanwhile: closing it first would show the editor for a moment.
+     */
     private fun changeLook(apply: () -> Unit) {
         actions.requestLookChange(
             {
                 apply()
-                val position = b.settingsScroll.scrollY
-                dialog.dismiss()
-                actions.onLookChanged(position)
+                actions.onLookChanged(b.settingsScroll.scrollY)
             },
             { redraw() } // puts the switch back where it was
         )
@@ -482,7 +489,7 @@ class SettingsScreen(
 
     /** The Split view / Flip view pair of buttons. */
     private fun layoutRow(): View {
-        val row = SettingsLayoutRowBinding.inflate(dialog.layoutInflater)
+        val row = SettingsLayoutRowBinding.inflate(activity.layoutInflater)
         val flip = settings.layoutMode == EditorSettings.LAYOUT_FLIP
         row.layoutToggle.check(if (flip) R.id.flipView else R.id.splitView)
         row.layoutToggle.addOnButtonCheckedListener { _, id, checked ->

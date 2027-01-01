@@ -19,11 +19,6 @@
     <style name="Widget.PyRun.MainMenu" parent="Widget.Material3.PopupMenu">
         <item name="overlapAnchor">false</item>
     </style>
-    <!-- For screens that move their own contents: the window appears and goes without an effect of its own. -->
-    <style name="Animation.PyRun.None" parent="">
-        <item name="android:windowEnterAnimation">@null</item>
-        <item name="android:windowExitAnimation">@null</item>
-    </style>
     <!-- RUN, STOP and RESTART in the editor's top bar. -->
     <style name="Widget.PyRun.ToolbarButton" parent="Widget.Material3.Button">
         <item name="android:minWidth">0dp</item>
