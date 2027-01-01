@@ -103,7 +103,7 @@ class EditorSettings(private val prefs: SharedPreferences) {
         const val THEME_DAY = 0
         const val THEME_NIGHT = 1
         val MONOKAI_VARIANTS = listOf("Classic", "Monokai One", "Soda", "Dark Soda")
-        val FONTS = listOf("JetBrains Mono", "Fira Code", "Roboto Mono", "Courier Prime")
+        val FONTS = listOf("JetBrains Mono", "Space Mono", "Share Tech Mono", "Courier Prime")
         val AUTO_SAVE_SECONDS = listOf(3, 5, 10)
         // Same order as THEMES and MONOKAI_VARIANTS.
         private val THEME_STYLES by lazy {

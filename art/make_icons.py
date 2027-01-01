@@ -39,7 +39,7 @@ def main():
         folder = f"app/src/main/res/mipmap-{name}"
         import os
         os.makedirs(folder, exist_ok=True)
-        canvas.resize((size, size), Image.LANCZOS).save(f"{folder}/ic_launcher_foreground.png", optimize=True)
+        canvas.resize((size, size), Image.LANCZOS).save(f"{folder}/ic_launcher_foreground.webp", lossless=True, quality=100, method=6)
 
     scale = 4
     tile = logo.crop(TILE)

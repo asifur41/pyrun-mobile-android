@@ -7,8 +7,8 @@ PyRun is released under the MIT License. It includes the work of others, listed 
 
 Code fonts, each under the SIL Open Font License 1.1 (full text below):
 • Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
-• Copyright (c) 2014, The Fira Code Project Authors (https://github.com/tonsky/FiraCode)
-• Copyright 2015 The Roboto Mono Project Authors (https://github.com/googlefonts/robotomono)
+• Copyright 2016 The Space Mono Project Authors (https://github.com/googlefonts/spacemono)
+• Copyright (c) 2012, Carrois Type Design, Ralph du Carrois (www.carrois.com), with Reserved Font Name 'Share' (Share Tech Mono)
 • Copyright 2015 The Courier Prime Project Authors (https://github.com/quoteunquoteapps/CourierPrime).
 
 -----------------------------------------------------------

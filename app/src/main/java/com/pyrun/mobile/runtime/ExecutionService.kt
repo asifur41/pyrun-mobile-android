@@ -28,6 +28,23 @@ class ExecutionService : Service() {
     private class Session(val runId: Int, val input: InputChannel, val clock: RunClock)
     @Volatile private var session: Session? = null
 
+    /** Python takes about a second to start: do it as soon as the process exists, not on the first Run. */
+    override fun onCreate() {
+        super.onCreate()
+        worker.execute {
+            try {
+                startPython().getModule("runner")
+            } catch (_: Throwable) {
+                // The next run tries again and shows the error.
+            }
+        }
+    }
+
+    private fun startPython(): Python {
+        if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
+        return Python.getInstance()
+    }
+
     override fun onBind(intent: Intent?): IBinder = messenger.binder
 
     override fun onDestroy() {
@@ -68,7 +85,7 @@ class ExecutionService : Service() {
         }
         session = Session(runId, input, clock)
         try {
-            if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
+            val python = startPython()
             val baselineKb = Debug.getPss()
             val flusher = timers.scheduleWithFixedDelay(
                 { sink.flush() }, Protocol.FLUSH_INTERVAL_MS, Protocol.FLUSH_INTERVAL_MS, TimeUnit.MILLISECONDS
@@ -88,7 +105,7 @@ class ExecutionService : Service() {
                 }
             }, Protocol.WATCHDOG_INTERVAL_MS, Protocol.WATCHDOG_INTERVAL_MS, TimeUnit.MILLISECONDS)
             try {
-                exitCode = Python.getInstance()
+                exitCode = python
                     .getModule("runner")
                     .callAttr("run", code, filename, workdir, sink, input, args)
                     .toInt()

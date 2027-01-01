@@ -12,62 +12,9 @@
         android:layout_height="?attr/actionBarSize"
         android:background="?attr/pyGutterBg"
         app:title="@string/app_name"
+        app:contentInsetStartWithNavigation="0dp"
         app:titleTextColor="?attr/pyEditorFg"
         app:subtitleTextColor="?attr/pyGutterFg" />
-
-    <HorizontalScrollView
-        android:id="@+id/tabScroll"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?attr/pyGutterBg"
-        android:scrollbars="none"
-        android:visibility="gone">
-        <LinearLayout
-            android:id="@+id/tabs"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal" />
-    </HorizontalScrollView>
-
-    <LinearLayout
-        android:id="@+id/argsRow"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?attr/pyGutterBg"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="8dp"
-        android:paddingEnd="4dp"
-        android:visibility="gone">
-        <EditText
-            android:id="@+id/argsText"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:fontFamily="monospace"
-            android:hint="@string/args_hint"
-            android:imeOptions="actionDone|flagNoExtractUi"
-            android:importantForAutofill="no"
-            android:inputType="textVisiblePassword|textNoSuggestions"
-            android:maxLength="4000"
-            android:minHeight="48dp"
-            android:textColor="?attr/pyEditorFg"
-            android:textColorHint="?attr/pyGutterFg"
-            android:textSize="14sp" />
-        <TextView android:id="@+id/argsHelp" style="@style/ConsoleAction" android:text="\?"
-            android:contentDescription="@string/args_help_title" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/flipBar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?attr/pyGutterBg"
-        android:orientation="horizontal"
-        android:visibility="gone">
-        <TextView android:id="@+id/showCode" style="@style/PaneTab" android:text="@string/code" />
-        <TextView android:id="@+id/showOutput" style="@style/PaneTab" android:text="@string/output" />
-    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/workArea"
@@ -82,6 +29,57 @@
             android:layout_height="0dp"
             android:layout_weight="62"
             android:orientation="vertical">
+
+            <!-- The file tabs and arguments belong to the code: they slide away with it in Flip view. -->
+            <LinearLayout
+                android:id="@+id/codeHeader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <HorizontalScrollView
+                    android:id="@+id/tabScroll"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/pyGutterBg"
+                    android:scrollbars="none"
+                    android:visibility="gone">
+                    <LinearLayout
+                        android:id="@+id/tabs"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+
+                <LinearLayout
+                    android:id="@+id/argsRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/pyGutterBg"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="4dp"
+                    android:visibility="gone">
+                    <EditText
+                        android:id="@+id/argsText"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFamily="monospace"
+                        android:hint="@string/args_hint"
+                        android:imeOptions="actionDone|flagNoExtractUi"
+                        android:importantForAutofill="no"
+                        android:inputType="textVisiblePassword|textNoSuggestions"
+                        android:maxLength="4000"
+                        android:minHeight="48dp"
+                        android:textColor="?attr/pyEditorFg"
+                        android:textColorHint="?attr/pyGutterFg"
+                        android:textSize="14sp" />
+                    <TextView android:id="@+id/argsHelp" style="@style/ConsoleAction" android:text="\?"
+                        android:contentDescription="@string/args_help_title" />
+                </LinearLayout>
+            </LinearLayout>
 
             <com.pyrun.mobile.editor.CodeEditorView
                 android:id="@+id/editor"
@@ -163,6 +161,9 @@
                 android:orientation="horizontal"
                 android:paddingStart="8dp"
                 android:paddingEnd="4dp">
+                <TextView android:id="@+id/consoleBack" style="@style/ConsoleAction" android:text="@string/back"
+                    android:drawableStart="@drawable/ic_arrow_back" android:drawablePadding="4dp"
+                    android:drawableTint="?attr/pyEditorFg" android:visibility="gone" />
                 <TextView
                     android:id="@+id/consoleTitle"
                     android:layout_width="0dp"

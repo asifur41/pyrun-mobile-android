@@ -1,7 +1,9 @@
 package com.pyrun.mobile.editor
 
+import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
@@ -17,14 +19,19 @@ import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
 import android.widget.TextView
+import androidx.appcompat.view.ContextThemeWrapper
+import androidx.core.graphics.ColorUtils
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.PopupMenu
-import androidx.core.view.MenuItemCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.pyrun.mobile.PyRunApp
 import com.pyrun.mobile.R
@@ -89,6 +96,7 @@ class CodeEditorActivity : AppCompatActivity() {
     private var undoItem: MenuItem? = null
     private var redoItem: MenuItem? = null
     private var restartItem: MenuItem? = null
+    private var findItem: MenuItem? = null
     /** Set while "Delete all data" rebuilds the screen, so nothing of the old document is kept. */
     private var wiping = false
 
@@ -98,6 +106,7 @@ class CodeEditorActivity : AppCompatActivity() {
 
     private val highlightTask = Runnable { highlight() }
     private val restartTask = Runnable { toggleRun() }
+    private val mainMenuTask = Runnable { openMainMenu() }
     private val autoSaveTask = Runnable {
         autoSavePending = false
         saveIfDirty()
@@ -157,6 +166,7 @@ class CodeEditorActivity : AppCompatActivity() {
             console.onShown()
             updateBackToCode()
             updateQuickBarVisibility()
+            updateCodeButtons()
         }
         console = ConsoleController(b, panes, { app.engine.sendInput(it) }) { updateQuickBarVisibility() }
         findBar = FindBar(b.findBar, b.editor) { shown ->
@@ -218,7 +228,7 @@ class CodeEditorActivity : AppCompatActivity() {
         }
         val reopenAt = app.reopenSettingsAt
         app.reopenSettingsAt = null
-        if (reopenAt != null) showSettings(reopenAt)
+        if (reopenAt != null) showSettings(reopenAt, animate = false)
         else if (!app.settings.introSeen) showTutorial(firstRun = true)
     }
 
@@ -234,8 +244,14 @@ class CodeEditorActivity : AppCompatActivity() {
         undoItem = menu.findItem(R.id.action_undo)
         redoItem = menu.findItem(R.id.action_redo)
         restartItem = menu.findItem(R.id.action_restart)
+        findItem = menu.findItem(R.id.action_find)
+        // A custom view gets its own clicks: the toolbar does not report them.
+        for (item in listOfNotNull(runItem, restartItem)) {
+            toolbarButton(item)?.setOnClickListener { onOptionsItemSelected(item) }
+        }
         applyRunIcon()
         updateHistoryItems()
+        updateCodeButtons()
         return true
     }
 
@@ -281,7 +297,17 @@ class CodeEditorActivity : AppCompatActivity() {
 
     /** The list behind the button at the top left: files, projects and the app itself. */
     private fun showMainMenu() {
-        PopupMenu(this, b.toolbar, Gravity.START).apply {
+        // The keyboard takes half the screen: close it first, so that the whole list fits.
+        val keyboardUp = ViewCompat.getRootWindowInsets(b.root)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        if (!keyboardUp) { openMainMenu(); return }
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+            .hideSoftInputFromWindow(b.root.windowToken, 0)
+        ui.removeCallbacks(mainMenuTask)
+        ui.postDelayed(mainMenuTask, KEYBOARD_CLOSE_MS)
+    }
+
+    private fun openMainMenu() {
+        PopupMenu(ContextThemeWrapper(this, R.style.ThemeOverlay_PyRun_MainMenu), b.toolbar, Gravity.START).apply {
             inflate(R.menu.main_menu)
             menu.findItem(R.id.action_donate).isVisible = Links.DONATE.isNotBlank()
             setForceShowIcon(true)
@@ -695,6 +721,8 @@ class CodeEditorActivity : AppCompatActivity() {
         findBar.hide()
         console.clear()
         console.show(true)
+        // The output screen covers the code, so it says straight away what is going on.
+        if (panes.isFlip) console.system("Running $file…\n")
         errorTail.setLength(0)
         runProject = project
         setRunning(true)
@@ -769,12 +797,37 @@ class CodeEditorActivity : AppCompatActivity() {
     private fun setRunning(r: Boolean) { running = r; applyRunIcon() }
     private fun applyRunIcon() {
         restartItem?.isVisible = running
-        val item = runItem ?: return
-        item.setIcon(if (running) R.drawable.ic_stop else R.drawable.ic_play)
-        item.setTitle(if (running) R.string.stop else R.string.run)
         // Red for Stop, so that a script that is still running is easy to notice.
-        val color = themeColor(if (running) R.attr.pyError else R.attr.pyAccent)
-        MenuItemCompat.setIconTintList(item, ColorStateList.valueOf(color))
+        if (running) styleButton(runItem, R.string.stop, R.drawable.ic_stop, R.attr.pyError)
+        else styleButton(runItem, R.string.run, R.drawable.ic_play, R.attr.pyAccent)
+        styleButton(restartItem, R.string.restart, R.drawable.ic_play, R.attr.pyAccent)
+        // Two labelled buttons need the room: the others move into ⋮ until the script ends.
+        val place = if (running) MenuItem.SHOW_AS_ACTION_NEVER else MenuItem.SHOW_AS_ACTION_IF_ROOM
+        undoItem?.setShowAsAction(if (running) place else MenuItem.SHOW_AS_ACTION_ALWAYS)
+        redoItem?.setShowAsAction(place)
+        findItem?.setShowAsAction(place)
+    }
+
+    private fun toolbarButton(item: MenuItem?): MaterialButton? = item?.actionView?.findViewById(R.id.toolbarButton)
+
+    private fun styleButton(item: MenuItem?, label: Int, icon: Int, colorAttr: Int) {
+        val button = toolbarButton(item) ?: return
+        val fill = themeColor(colorAttr)
+        // White like most buttons, black on the themes whose colour is too pale for it.
+        val ink = if (ColorUtils.calculateLuminance(fill) > PALE) Color.BLACK else Color.WHITE
+        item?.setTitle(label)
+        button.setText(label)
+        button.setIconResource(icon)
+        button.backgroundTintList = ColorStateList.valueOf(fill)
+        button.setTextColor(ink)
+        button.iconTint = ColorStateList.valueOf(ink)
+    }
+
+    /** Undo, redo and find work on the code: they leave the bar while Flip view shows the output screen. */
+    private fun updateCodeButtons() {
+        undoItem?.isVisible = panes.isCodeVisible
+        redoItem?.isVisible = panes.isCodeVisible
+        findItem?.isVisible = panes.isCodeVisible
     }
 
     private fun updateHistoryItems() {
@@ -802,6 +855,7 @@ class CodeEditorActivity : AppCompatActivity() {
         panes.apply()
         syncArgs()
         updateBackToCode()
+        updateCodeButtons()
     }
 
     /** Settings changed while the editor is up. */
@@ -822,7 +876,7 @@ class CodeEditorActivity : AppCompatActivity() {
         if (app.settings.highlight) SyntaxSpans.apply(text, highlighter, palette) else SyntaxSpans.clear(text)
     }
 
-    private fun showSettings(scrollTo: Int = 0) = SettingsScreen(
+    private fun showSettings(scrollTo: Int = 0, animate: Boolean = true) = SettingsScreen(
         this, app.settings,
         SettingsScreen.Actions(
             onChanged = { onSettingsChanged() },
@@ -838,7 +892,7 @@ class CodeEditorActivity : AppCompatActivity() {
             onDeleteAll = { confirmDeleteAll() },
             onTutorial = { showTutorial(firstRun = false) }
         )
-    ).show(scrollTo)
+    ).show(scrollTo, animate)
 
     /** Changing colours rebuilds the screen, which ends a running script: ask first. */
     private fun requestLookChange(proceed: () -> Unit, refused: () -> Unit) {
@@ -978,6 +1032,8 @@ class CodeEditorActivity : AppCompatActivity() {
         const val KEY_DOCUMENT = "document"
         const val KEY_CURSOR = "cursor"
         const val RESTART_DELAY_MS = 500L
+        const val KEYBOARD_CLOSE_MS = 250L
+        const val PALE = 0.38
         const val ERROR_TAIL_CHARS = 8000
         val CODE_ACTIONS = setOf(
             R.id.action_undo, R.id.action_redo, R.id.action_find, R.id.action_goto, R.id.action_snippet,

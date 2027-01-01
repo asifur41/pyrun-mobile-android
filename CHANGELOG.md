@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.0
+
+### Changed
+- The download is about a third smaller
+- *Settings* slides in and out
+- *Run*, *Stop* and *Restart* are labelled buttons
+- Fira Code and Roboto Mono are replaced by Space Mono and Share Tech Mono, which look clearly different
+- In Flip view the output slides in as its own screen with a *Back* button, in place of the Code / Output bar, and shows *Running* at once
+- The *☰* menu shows every entry without scrolling, and closes the keyboard first
+- Python starts in the background when the app opens, so the first Run answers sooner
+
 ## 1.4.0
 
 ### Added

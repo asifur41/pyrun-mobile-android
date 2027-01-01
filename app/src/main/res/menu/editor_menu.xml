@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
-    <item android:id="@+id/action_restart" android:title="@string/restart" android:icon="@drawable/ic_restart"
-        app:iconTint="?attr/pyAccent" app:showAsAction="always" android:visible="false" />
-    <item android:id="@+id/action_run" android:title="@string/run" android:icon="@drawable/ic_play"
-        app:iconTint="?attr/pyAccent" app:showAsAction="always" />
+    <item android:id="@+id/action_run" android:title="@string/run"
+        app:actionLayout="@layout/toolbar_button" app:showAsAction="always" />
+    <item android:id="@+id/action_restart" android:title="@string/restart"
+        app:actionLayout="@layout/toolbar_button" app:showAsAction="always" android:visible="false" />
     <item android:id="@+id/action_undo" android:title="@string/undo" android:icon="@drawable/ic_undo"
         app:iconTint="?attr/pyEditorFg" app:showAsAction="always" />
     <item android:id="@+id/action_redo" android:title="@string/redo" android:icon="@drawable/ic_redo"

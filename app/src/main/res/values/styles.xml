@@ -11,13 +11,33 @@
         <item name="android:textColor">?attr/pyEditorFg</item>
         <item name="android:background">?attr/selectableItemBackground</item>
     </style>
-    <style name="PaneTab">
-        <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_weight">1</item>
-        <item name="android:minHeight">44dp</item>
-        <item name="android:gravity">center</item>
-        <item name="android:focusable">true</item>
-        <item name="android:clickable">true</item>
+    <!-- The ☰ menu: rows low enough for every entry to fit on screen, opening below the bar. -->
+    <style name="ThemeOverlay.PyRun.MainMenu" parent="">
+        <item name="dropdownListPreferredItemHeight">40dp</item>
+        <item name="popupMenuStyle">@style/Widget.PyRun.MainMenu</item>
+    </style>
+    <style name="Widget.PyRun.MainMenu" parent="Widget.Material3.PopupMenu">
+        <item name="overlapAnchor">false</item>
+    </style>
+    <!-- For screens that move their own contents: the window appears and goes without an effect of its own. -->
+    <style name="Animation.PyRun.None" parent="">
+        <item name="android:windowEnterAnimation">@null</item>
+        <item name="android:windowExitAnimation">@null</item>
+    </style>
+    <!-- RUN, STOP and RESTART in the editor's top bar. -->
+    <style name="Widget.PyRun.ToolbarButton" parent="Widget.Material3.Button">
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">36dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:maxLines">1</item>
+        <item name="cornerRadius">6dp</item>
+        <item name="iconSize">16dp</item>
+        <item name="iconPadding">6dp</item>
+        <item name="iconGravity">textStart</item>
     </style>
 </resources>

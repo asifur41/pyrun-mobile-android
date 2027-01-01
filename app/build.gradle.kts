@@ -12,9 +12,12 @@ android {
         applicationId = "com.pyrun.mobile"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.4.0"
+        versionCode = 6
+        versionName = "1.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // The app is written in English only: this drops the other languages the AndroidX libraries bring along.
+        resourceConfigurations += "en"
 
         ndk {
             // arm64 only for size. For x86_64 emulators use: abiFilters += listOf("arm64-v8a", "x86_64")
@@ -43,6 +46,12 @@ android {
             signingConfig = if (System.getenv("KEYSTORE_PATH") != null)
                 signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
+    }
+
+    // Compresses the native libraries (Python, OpenSSL, SQLite) inside the APK, so the download is much smaller.
+    // Android unpacks them when it installs the app.
+    packaging {
+        jniLibs { useLegacyPackaging = true }
     }
 
     compileOptions {

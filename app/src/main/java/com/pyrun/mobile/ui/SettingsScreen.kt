@@ -3,18 +3,25 @@ package com.pyrun.mobile.ui
 import android.app.Activity
 import android.app.Dialog
 import android.content.Context
+import android.graphics.Color
+import android.graphics.PixelFormat
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.core.view.OneShotPreDrawListener
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.pyrun.mobile.R
@@ -51,16 +58,53 @@ class SettingsScreen(
     private val context: Context = dialog.context
     private val b = DialogSettingsBinding.inflate(dialog.layoutInflater)
     private val density = context.resources.displayMetrics.density
+    /** The editor's whole screen, which slides out to the left as this one comes in. */
+    private val behind: View = activity.findViewById(android.R.id.content)
+    private val screenWidth get() = context.resources.displayMetrics.widthPixels.toFloat()
+    private var closing = false
 
-    fun show(scrollTo: Int = 0) {
+    /** [animate] is false when the screen is only coming back after a change of colours. */
+    fun show(scrollTo: Int = 0, animate: Boolean = true) {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(b.root)
         b.settingsBack.setColorFilter(context.themeColor(R.attr.pyEditorFg))
-        b.settingsBack.setOnClickListener { dialog.dismiss() }
+        b.settingsBack.setOnClickListener { close() }
         render()
+        // The window itself stays see-through and still: the page and the editor under it are moved together.
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setFormat(PixelFormat.TRANSLUCENT)
+            clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setWindowAnimations(R.style.Animation_PyRun_None)
+        }
+        dialog.setOnKeyListener { _, key, event ->
+            if (key != KeyEvent.KEYCODE_BACK) return@setOnKeyListener false
+            if (event.action == KeyEvent.ACTION_UP) close()
+            true
+        }
+        dialog.setOnDismissListener {
+            behind.animate().cancel()
+            behind.translationX = 0f
+        }
+        if (animate) b.root.translationX = screenWidth
         dialog.show()
+        if (animate) OneShotPreDrawListener.add(b.root) { b.root.post { move(page = 0f, under = -screenWidth) } }
         dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         if (scrollTo > 0) b.settingsScroll.post { b.settingsScroll.scrollTo(0, scrollTo) }
+    }
+
+    private fun close() {
+        if (closing) return
+        closing = true
+        behind.translationX = -screenWidth
+        move(page = screenWidth, under = 0f) { dialog.dismiss() }
+    }
+
+    private fun move(page: Float, under: Float, end: () -> Unit = {}) {
+        b.root.animate().translationX(page).setDuration(SLIDE_MS).setInterpolator(DecelerateInterpolator())
+            .withLayer().withEndAction { end() }
+        behind.animate().translationX(under).setDuration(SLIDE_MS).setInterpolator(DecelerateInterpolator())
+            .withLayer()
     }
 
     private fun render() {
@@ -450,6 +494,7 @@ class SettingsScreen(
     }
 
     private companion object {
+        const val SLIDE_MS = 250L
         const val PREVIEW = 2
     }
 }

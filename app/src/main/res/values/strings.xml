@@ -41,13 +41,11 @@
     <string name="resize_console">Drag to resize the console</string>
     <string name="close_tab">Close tab</string>
     <string name="layout_mode">Layout</string>
-    <string name="layout_note">Split view shows code and output together. Flip view shows one at a time; swipe or use the Code / Output bar.</string>
+    <string name="layout_note">Split view shows code and output together. Flip view shows one at a time; the output opens as its own screen, and Back returns to the code.</string>
     <string name="args_hint">Arguments, e.g. data.txt \"two words\"</string>
     <string name="args_help_title">About program arguments</string>
     <string name="args_help">The script gets these values as sys.argv[1], sys.argv[2], …; sys.argv[0] is the file name.\n\nExample:\n    report.txt \"Jane Doe\" \'a b\' -n 3\ngives 5 values:\n    report.txt\n    Jane Doe\n    a b\n    -n\n    3\n\nSpaces separate values; quotes keep them together. To type a quote itself, write \\\" or put it inside the other kind: \"don\'t\".\n\nNo shell is used, so $HOME, * and | are ordinary text. These values are not the answers to input().</string>
-    <string name="code">Code</string>
     <string name="output">Output</string>
-    <string name="output_new">Output •</string>
     <string name="share_menu">Share code…</string>
     <string name="share_as_text">Plain text</string>
     <string name="share_as_image">PNG image</string>

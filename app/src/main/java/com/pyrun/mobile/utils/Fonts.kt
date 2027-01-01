@@ -9,7 +9,7 @@ import com.pyrun.mobile.settings.EditorSettings
 /** The four bundled code fonts, in the order of [EditorSettings.FONTS]. Nothing is downloaded at run time. */
 object Fonts {
     private val RESOURCES by lazy {
-        intArrayOf(R.font.jetbrains_mono, R.font.fira_code, R.font.roboto_mono, R.font.courier_prime)
+        intArrayOf(R.font.jetbrains_mono, R.font.space_mono, R.font.share_tech_mono, R.font.courier_prime)
     }
 
     /** Falls back to the system monospace font if the file cannot be read. */

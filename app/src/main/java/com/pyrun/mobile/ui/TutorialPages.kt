@@ -18,7 +18,7 @@ object TutorialPages {
                 "Output appears in the Console.",
                 "When a script calls input(), type in the box under the output and tap Send.",
                 "If there is an error, you get a hint and a button that jumps to the line.",
-                "Split view shows code and output together. Flip view shows one at a time: swipe sideways."
+                "Split view shows code and output together. Flip view shows one at a time: Run opens the output, and Back returns to the code."
             )
         ),
         Page(
@@ -49,7 +49,7 @@ object TutorialPages {
             "🎨", "Make it yours", listOf(
                 "Five themes: Day, Night, Bluish, Greenish and Reddish.",
                 "Or switch on Monokai and pick one of four colour sets.",
-                "Four code fonts: JetBrains Mono, Fira Code, Roboto Mono and Courier Prime.",
+                "Four code fonts: JetBrains Mono, Space Mono, Share Tech Mono and Courier Prime.",
                 "All of this is under ☰ → Settings."
             )
         ),

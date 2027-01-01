@@ -1,20 +1,22 @@
 package com.pyrun.mobile.ui
 
 import android.content.Context
-import android.graphics.Typeface
+import android.transition.Slide
+import android.transition.TransitionManager
+import android.transition.TransitionSet
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
-import android.widget.TextView
 import com.pyrun.mobile.R
 import com.pyrun.mobile.databinding.ActivityCodeEditorBinding
 import com.pyrun.mobile.settings.EditorSettings
-import com.pyrun.mobile.utils.themeColor
 
 /**
  * Places the editor and the console. Split view shows them together with a draggable console title; Flip view
- * shows one at a time, switched with the Code / Output bar or a sideways swipe.
+ * shows one at a time: the output slides in as its own screen, left with Back or a sideways swipe.
  */
 class PaneController(
     private val b: ActivityCodeEditorBinding,
@@ -45,15 +47,11 @@ class PaneController(
     private var couldScrollRight = false
 
     init {
-        b.showCode.setOnClickListener { showConsole(false) }
-        b.showOutput.setOnClickListener { showConsole(true) }
+        b.consoleBack.setOnClickListener { showConsole(false) }
         b.consoleHeader.setOnTouchListener { header, event -> drag(header, event) }
         // The keyboard and rotation change the height, and with it what the minimum sizes allow.
         b.workArea.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (bottom - top != oldBottom - oldTop) refresh()
-        }
-        b.root.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-            if (bottom - top != oldBottom - oldTop) b.root.post { updateFlipBar() }
         }
         apply()
     }
@@ -67,27 +65,37 @@ class PaneController(
             (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
                 .hideSoftInputFromWindow(b.root.windowToken, 0)
         }
+        if (switching) slideNextChange()
         apply()
         onPaneChanged()
+    }
+
+    /** Call just before switching: the code moves out to the left as the output comes in from the right, and back. */
+    private fun slideNextChange() {
+        if (!b.workArea.isLaidOut) return
+        TransitionManager.endTransitions(b.workArea)
+        TransitionManager.beginDelayedTransition(
+            b.workArea,
+            TransitionSet()
+                .addTransition(Slide(Gravity.LEFT).addTarget(b.editorPane))
+                .addTransition(Slide(Gravity.RIGHT).addTarget(b.consolePanel))
+                .setDuration(SLIDE_MS)
+                .setInterpolator(DecelerateInterpolator())
+        )
     }
 
     /** @return true (once) if the console has output the user has not seen. */
     fun takeUnseenOutput(): Boolean = (unseenOutput && isConsoleOpen).also { if (it) unseenOutput = false }
 
     fun noteOutput() {
-        if (isConsoleOpen || unseenOutput) return
-        unseenOutput = true
-        styleFlipBar()
+        if (!isConsoleOpen) unseenOutput = true
     }
 
     /** Re-reads the layout setting and puts both panes where they belong. */
     fun apply() {
         b.editorPane.visibility = if (isCodeVisible) View.VISIBLE else View.GONE
         b.consolePanel.visibility = if (isConsoleOpen) View.VISIBLE else View.GONE
-        b.consoleTitle.contentDescription =
-            context.getString(if (isFlip) R.string.console else R.string.resize_console)
-        updateFlipBar()
-        styleFlipBar()
+        styleHeaders()
         applySizes()
     }
 
@@ -111,7 +119,7 @@ class PaneController(
     private fun clamp(wanted: Int): Int {
         fun heightOf(v: View) = if (v.visibility == View.VISIBLE) v.height else 0
         val minEditor = dp(MIN_EDITOR_DP) + heightOf(b.findBar.root) + heightOf(b.quickScroll) +
-            heightOf(b.symbolScroll) + heightOf(b.statusBar)
+            heightOf(b.symbolScroll) + heightOf(b.statusBar) + heightOf(b.codeHeader)
         val minConsole = dp(if (takingInput) MIN_CONSOLE_INPUT_DP else MIN_CONSOLE_DP)
         return PaneMath.consolePercent(wanted, b.workArea.height, minEditor, minConsole)
     }
@@ -138,24 +146,14 @@ class PaneController(
 
     // ---------- Flip view ----------
 
-    private fun updateFlipBar() {
-        // With the keyboard up in landscape there is no room for it; swiping and the menu still work.
-        val roomy = b.root.height == 0 || b.root.height >= dp(MIN_HEIGHT_FOR_BAR_DP)
-        val wanted = if (isFlip && roomy) View.VISIBLE else View.GONE
-        if (b.flipBar.visibility != wanted) b.flipBar.visibility = wanted
-    }
-
-    private fun styleFlipBar() {
-        style(b.showCode, selected = !isConsoleOpen)
-        style(b.showOutput, selected = isConsoleOpen)
-        b.showOutput.setText(if (unseenOutput && !isConsoleOpen) R.string.output_new else R.string.output)
-    }
-
-    private fun style(tab: TextView, selected: Boolean) {
-        tab.isSelected = selected
-        tab.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        tab.setTextColor(context.themeColor(if (selected) R.attr.pyEditorFg else R.attr.pyGutterFg))
-        tab.setBackgroundColor(context.themeColor(if (selected) R.attr.pyEditorBg else R.attr.pyGutterBg))
+    /** In Flip view the output has its own header: Back, then Output. */
+    private fun styleHeaders() {
+        b.consoleBack.visibility = if (isFlip) View.VISIBLE else View.GONE
+        b.consoleClose.visibility = if (isFlip) View.GONE else View.VISIBLE
+        b.consoleTitle.setText(if (isFlip) R.string.output else R.string.console)
+        b.consoleTitle.gravity = if (isFlip) Gravity.CENTER else Gravity.START
+        b.consoleTitle.contentDescription =
+            context.getString(if (isFlip) R.string.output else R.string.resize_console)
     }
 
     /**
@@ -212,7 +210,7 @@ class PaneController(
         const val MIN_EDITOR_DP = 96
         const val MIN_CONSOLE_DP = 96
         const val MIN_CONSOLE_INPUT_DP = 120
-        const val MIN_HEIGHT_FOR_BAR_DP = 360
+        const val SLIDE_MS = 250L
         const val SWIPE_DP = 72
     }
 }

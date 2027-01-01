@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The frame keeps the gap around the button: the toolbar ignores margins on its action views. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="match_parent"
+    android:paddingStart="3dp"
+    android:paddingEnd="3dp">
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/toolbarButton"
+        style="@style/Widget.PyRun.ToolbarButton"
+        android:layout_width="wrap_content"
+        android:layout_height="36dp"
+        android:layout_gravity="center_vertical" />
+</FrameLayout>
